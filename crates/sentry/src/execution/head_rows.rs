@@ -137,8 +137,8 @@ fn bytes(b: &Bytes) -> String {
     hex::encode_prefixed(b)
 }
 
-fn u64_of(v: u128) -> u64 {
-    u64::try_from(v).unwrap_or(u64::MAX)
+fn u64_of(v: u128) -> Option<u64> {
+    u64::try_from(v).ok()
 }
 
 fn execution_block(block: &Block) -> ExecutionBlock {
@@ -197,6 +197,8 @@ fn transaction(
     let zeros = memchr::memchr_iter(0, input).count() as u32;
     let fee_market = tx.ty() >= 2;
     let access_list = tx.access_list().filter(|_| tx.ty() != 0);
+    let max_fee = fee_market.then(|| u64_of(tx.max_fee_per_gas())).flatten();
+    let max_priority = tx.max_priority_fee_per_gas().map(u64_of);
     ExecutionTransaction {
         block_number: number,
         transaction_index: index,
@@ -207,20 +209,20 @@ fn transaction(
         value: tx.value().to_string(),
         input: sv(bytes(input)),
         gas_limit: tx.gas_limit(),
-        gas_price: u64_of(tx.effective_gas_price(base_fee)),
-        transaction_type: u32::from(tx.ty()),
-        max_priority_fee_per_gas: tx.max_priority_fee_per_gas().map_or(0, u64_of),
-        max_fee_per_gas: if fee_market {
-            u64_of(tx.max_fee_per_gas())
-        } else {
+        gas_price: if fee_market && (max_fee.is_none() || max_priority.flatten().is_none()) {
             0
+        } else {
+            u64_of(tx.effective_gas_price(base_fee)).unwrap_or(0)
         },
-        max_priority_fee_per_gas_value: tx.max_priority_fee_per_gas().map(u64_of).and_then(u64v),
-        max_fee_per_gas_value: fee_market.then(|| u64_of(tx.max_fee_per_gas())).and_then(u64v),
+        transaction_type: u32::from(tx.ty()),
+        max_priority_fee_per_gas: max_priority.flatten().unwrap_or(0),
+        max_fee_per_gas: max_fee.unwrap_or(0),
+        max_priority_fee_per_gas_value: max_priority.flatten().and_then(u64v),
+        max_fee_per_gas_value: max_fee.and_then(u64v),
         n_input_bytes: input.len() as u32,
         n_input_zero_bytes: zeros,
         n_input_nonzero_bytes: input.len() as u32 - zeros,
-        max_fee_per_blob_gas: tx.max_fee_per_blob_gas().map(u64_of).and_then(u64v),
+        max_fee_per_blob_gas: tx.max_fee_per_blob_gas().and_then(u64_of).and_then(u64v),
         blob_versioned_hashes: tx
             .blob_versioned_hashes()
             .unwrap_or_default()
@@ -267,9 +269,9 @@ fn receipt(number: u64, r: &TransactionReceipt) -> ExecutionReceipt {
         contract_address: r.contract_address.as_ref().map(lower).and_then(sv),
         cumulative_gas_used: r.inner.cumulative_gas_used(),
         gas_used: r.gas_used,
-        effective_gas_price: u64v(u64_of(r.effective_gas_price)),
+        effective_gas_price: u64_of(r.effective_gas_price).and_then(u64v),
         blob_gas_used: r.blob_gas_used.and_then(u64v),
-        blob_gas_price: r.blob_gas_price.map(u64_of).and_then(u64v),
+        blob_gas_price: r.blob_gas_price.and_then(u64_of).and_then(u64v),
         logs_bloom: hex::encode_prefixed(r.inner.bloom()),
         status,
         transaction_type: u32::from(r.inner.tx_type() as u8),
@@ -320,7 +322,8 @@ fn chunks<T: prost::Message>(items: Vec<T>, budget: usize) -> Vec<Vec<T>> {
 
 impl HeadRows {
     /// The events that carry the rows: content in chunks of at most `budget` encoded bytes, then
-    /// the block, so a block row only lands once its content was sent.
+    /// the block. Outputs deliver them independently, so a reader judges whether a block's content
+    /// arrived from its `transaction_count` and `log_count`, not from the block row.
     pub(crate) fn events(self, budget: usize) -> Vec<(Name, Data)> {
         let Some(block) = self.block.block.as_ref() else {
             return Vec::new();

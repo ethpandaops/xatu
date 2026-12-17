@@ -341,6 +341,9 @@ impl Execution {
 
     /// Hands an execution block hash to the head collector, when it runs.
     pub(crate) fn on_execution_block(&self, hash: alloy_primitives::B256) {
+        if hash.is_zero() {
+            return;
+        }
         if let Some(head) = self.head.lock().as_ref() {
             head.on_execution_block(hash);
         }

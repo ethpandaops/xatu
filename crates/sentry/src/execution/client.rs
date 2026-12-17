@@ -289,6 +289,16 @@ impl Client {
             .map_err(|e| self.checked(e))?)
     }
 
+    /// Like `call`, but a failure does not count against the node's reachability, which the
+    /// mempool watcher uses to decide whether a snapshot is complete.
+    pub(crate) async fn call_quietly<P, R>(&self, method: &'static str, params: P) -> Result<R>
+    where
+        P: alloy_json_rpc::RpcSend,
+        R: alloy_json_rpc::RpcRecv,
+    {
+        Ok(self.http.request(method, params).await.map_err(without_url)?)
+    }
+
     pub(crate) async fn batch<P: alloy_json_rpc::RpcSend>(
         &self,
         method: &'static str,

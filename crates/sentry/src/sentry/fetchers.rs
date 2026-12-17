@@ -97,6 +97,15 @@ impl Sentry {
         if let Ok(payload) = signed.message().body().execution_payload() {
             self.execution
                 .on_execution_block(types::ExecPayload::block_hash(&payload).into_root());
+        } else if let SignedBeaconBlock::Gloas(b) = signed {
+            self.execution.on_execution_block(
+                b.message
+                    .body
+                    .signed_execution_payload_bid
+                    .message
+                    .parent_block_hash
+                    .into_root(),
+            );
         }
         if matches!(data.version, ForkName::Base | ForkName::Altair) {
             tracing::warn!(

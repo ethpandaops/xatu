@@ -265,6 +265,8 @@ impl Config {
             self.execution
                 .validate()
                 .map_err(|e| anyhow!("invalid execution config: {e}"))?;
+        } else if self.execution.head.enabled {
+            bail!("invalid execution config: head needs execution.enabled");
         }
         self.tracing
             .validate()
@@ -553,6 +555,15 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "invalid execution config: stateSize: triggerMode \"block\" needs websocketEnabled"
+        );
+        let err = load(
+            &format!("{base}execution:\n  enabled: false\n  head:\n    enabled: true\n"),
+            &Overrides::default(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid execution config: head needs execution.enabled"
         );
     }
 }

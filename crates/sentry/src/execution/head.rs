@@ -8,14 +8,14 @@ use alloy_primitives::B256;
 use alloy_rpc_types_eth::{Block, TransactionReceipt};
 use anyhow::{Result, anyhow};
 use parking_lot::Mutex;
-use prometheus::CounterVec;
+use prometheus::{CounterVec, GaugeVec};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use xatu_common::metrics::counter_vec;
+use xatu_common::metrics::{counter_vec, gauge_vec};
 
 use super::{
     client::Client,
-    head_rows::{CHUNK_BYTES, rows},
+    head_rows::{CHUNK_BYTES, HeadRows, rows},
 };
 use crate::{
     events::{Converted, decorate, shift},
@@ -34,6 +34,7 @@ struct Vecs {
     blocks: CounterVec,
     failures: CounterVec,
     events: CounterVec,
+    latest: GaugeVec,
 }
 
 fn vecs() -> &'static Vecs {
@@ -42,17 +43,22 @@ fn vecs() -> &'static Vecs {
         blocks: counter_vec(
             "execution_head_blocks_total",
             "Execution blocks collected at chain head, by whether the node served their receipts",
-            &["network", "receipts"],
+            &["network_id", "receipts"],
         ),
         failures: counter_vec(
             "execution_head_failures_total",
             "Execution blocks at chain head that were not collected, by reason",
-            &["network", "reason"],
+            &["network_id", "reason"],
         ),
         events: counter_vec(
             "execution_head_events_total",
-            "Execution head events sent, by event",
-            &["network", "event"],
+            "Execution head events handed to the outputs, by event",
+            &["network_id", "event"],
+        ),
+        latest: gauge_vec(
+            "execution_head_block_number",
+            "Number of the latest execution block collected at chain head",
+            &["network_id"],
         ),
     })
 }
@@ -138,7 +144,11 @@ impl Worker {
                     None => return,
                 },
             };
-            if let Err(e) = self.collect(hash).await {
+            let collected = tokio::select! {
+                () = cancel.cancelled() => return,
+                r = self.collect(hash) => r,
+            };
+            if let Err(e) = collected {
                 tracing::warn!(
                     module = "sentry",
                     component = COMPONENT,
@@ -181,10 +191,40 @@ impl Worker {
         Ok(())
     }
 
+    /// Rows for the block. Receipts that do not rebuild the receipts root are dropped and the
+    /// block is sent with its header and transactions. A block whose header or transactions do
+    /// not check out is marked sent, so it never holds back the blocks after it.
+    fn checked_rows(&self, block: &Block, receipts: Option<&[TransactionReceipt]>) -> Option<HeadRows> {
+        let hash = block.header.hash;
+        let error = match rows(block, receipts) {
+            Ok(r) => return Some(r),
+            Err(e) => e,
+        };
+        if receipts.is_some()
+            && let Ok(r) = rows(block, None)
+        {
+            self.fail("receipts_mismatch");
+            tracing::warn!(module = "sentry", component = COMPONENT, error = %error, block_hash = %format!("{hash:#x}"), "Sending execution block without its receipts");
+            return Some(r);
+        }
+        self.fail("mismatch");
+        tracing::warn!(module = "sentry", component = COMPONENT, error = %error, block_hash = %format!("{hash:#x}"), "Skipping execution block that does not match its header");
+        self.sent.lock().insert(hash);
+        None
+    }
+
     async fn send(&self, client: &Client, block: Block) -> Result<()> {
         let hash = block.header.hash;
+        let number = block.header.inner.number;
         let receipts = fetch_receipts(client, hash).await;
-        let rows = rows(&block, receipts.as_deref()).inspect_err(|_| self.fail("mismatch"))?;
+        let Some(rows) = self.checked_rows(&block, receipts.as_deref()) else {
+            return Ok(());
+        };
+        let served = if rows.block.log_count.is_some() {
+            "served"
+        } else {
+            "missing"
+        };
         let drift = self.sentry.drift_ms();
         let now = shift(SystemTime::now(), drift);
         for (name, data) in rows.events(CHUNK_BYTES) {
@@ -197,18 +237,21 @@ impl Worker {
             self.sentry
                 .handle(decorate(c, now, self.sentry.client_meta(drift)))
                 .await
-                .inspect_err(|_| self.fail("output"))?;
+                .inspect_err(|_| self.fail("not_synced"))?;
             vecs()
                 .events
                 .with_label_values(&[self.network.as_str(), event])
                 .inc();
         }
         self.sent.lock().insert(hash);
-        let served = if receipts.is_some() { "served" } else { "missing" };
         vecs()
             .blocks
             .with_label_values(&[self.network.as_str(), served])
             .inc();
+        vecs()
+            .latest
+            .with_label_values(&[self.network.as_str()])
+            .set(number as f64);
         self.sentry.add_event_stream_events("execution_head", 1);
         Ok(())
     }
@@ -244,7 +287,9 @@ impl Ancestry for Node<'_> {
 }
 
 /// The blocks to send for a new block hash, newest first: the block, then its ancestors back to
-/// one whose parent was already sent, to the node's finalized block, or to `MAX_WALK` blocks.
+/// one whose parent was already sent, to the node's finalized block, or to `MAX_WALK` blocks. A
+/// node without a finalized block leaves `MAX_WALK` as the only bound, and an ancestor the node
+/// cannot serve ends the walk.
 /// Sent blocks are keyed by hash, so after a reorg the new branch is sent at heights the old one
 /// already filled.
 async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<Block>> {
@@ -252,8 +297,14 @@ async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<Block>> {
     let mut next = start;
     let mut limit = None;
     loop {
-        let attempts = if chain.is_empty() { BLOCK_ATTEMPTS } else { 1 };
-        let block = node.block(next, attempts).await?;
+        let block = if chain.is_empty() {
+            node.block(next, BLOCK_ATTEMPTS).await?
+        } else {
+            match node.block(next, 1).await {
+                Ok(b) => b,
+                Err(_) => return Ok(chain),
+            }
+        };
         let (number, parent) = (block.header.inner.number, block.header.inner.parent_hash);
         chain.push(block);
         if chain.len() >= MAX_WALK || node.sent(&parent) {
@@ -261,7 +312,7 @@ async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<Block>> {
         }
         let limit = match limit {
             Some(l) => l,
-            None => *limit.insert(node.finalized().await?),
+            None => *limit.insert(node.finalized().await.unwrap_or(0)),
         };
         if number <= limit.saturating_add(1) {
             return Ok(chain);
@@ -273,7 +324,7 @@ async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<Block>> {
 async fn fetch_block(client: &Client, hash: B256, attempts: usize) -> Result<Block> {
     for attempt in 1..=attempts {
         if let Some(block) = client
-            .call::<_, Option<Block>>("eth_getBlockByHash", (hash, true))
+            .call_quietly::<_, Option<Block>>("eth_getBlockByHash", (hash, true))
             .await?
         {
             return Ok(block);
@@ -290,19 +341,21 @@ async fn fetch_block(client: &Client, hash: B256, attempts: usize) -> Result<Blo
 async fn fetch_receipts(client: &Client, hash: B256) -> Option<Vec<TransactionReceipt>> {
     for attempt in 1..=RECEIPT_ATTEMPTS {
         match client
-            .call::<_, Option<Vec<TransactionReceipt>>>("eth_getBlockReceipts", (hash,))
+            .call_quietly::<_, Option<Vec<TransactionReceipt>>>("eth_getBlockReceipts", (hash,))
             .await
         {
             Ok(Some(receipts)) => return Some(receipts),
-            Ok(None) | Err(_) if attempt < RECEIPT_ATTEMPTS => tokio::time::sleep(RETRY).await,
-            Ok(None) | Err(_) => {}
+            Ok(None) if attempt < RECEIPT_ATTEMPTS => tokio::time::sleep(RETRY).await,
+            Ok(None) | Err(_) => return None,
         }
     }
     None
 }
 
 async fn fetch_finalized(client: &Client) -> Result<u64> {
-    let block: Option<Block<B256>> = client.call("eth_getBlockByNumber", ("finalized", false)).await?;
+    let block: Option<Block<B256>> = client
+        .call_quietly("eth_getBlockByNumber", ("finalized", false))
+        .await?;
     block
         .map(|b| b.header.inner.number)
         .ok_or_else(|| anyhow!("node has no finalized block"))
@@ -335,7 +388,7 @@ mod tests {
     struct Fake {
         blocks: HashMap<B256, Block>,
         sent: HashSet<B256>,
-        finalized: u64,
+        finalized: Option<u64>,
     }
 
     impl Ancestry for Fake {
@@ -348,7 +401,7 @@ mod tests {
         }
 
         fn finalized(&mut self) -> impl Future<Output = Result<u64>> {
-            std::future::ready(Ok(self.finalized))
+            std::future::ready(self.finalized.ok_or_else(|| anyhow!("no finalized block")))
         }
     }
 
@@ -356,7 +409,7 @@ mod tests {
         let mut fake = Fake {
             blocks: blocks.iter().map(|b| (b.header.hash, b.clone())).collect(),
             sent: sent.iter().map(|b| B256::repeat_byte(*b)).collect(),
-            finalized,
+            finalized: Some(finalized),
         };
         walk(B256::repeat_byte(start), &mut fake)
             .await
@@ -392,6 +445,23 @@ mod tests {
             block(6, 102, 5),
         ];
         assert_eq!(chain(&blocks, 6, &[1, 2], 50).await, vec![6, 5]);
+    }
+
+    #[tokio::test]
+    async fn a_node_without_a_finalized_block_still_gets_its_head_sent() {
+        let blocks = [block(1, 100, 9), block(2, 101, 1), block(3, 102, 2)];
+        let mut fake = Fake {
+            blocks: blocks.iter().map(|b| (b.header.hash, b.clone())).collect(),
+            sent: HashSet::new(),
+            finalized: None,
+        };
+        let got: Vec<u8> = walk(B256::repeat_byte(3), &mut fake)
+            .await
+            .unwrap()
+            .iter()
+            .map(|b| b.header.hash.0[0])
+            .collect();
+        assert_eq!(got, vec![3, 2, 1]);
     }
 
     #[tokio::test]

@@ -131,6 +131,13 @@ outputs:
   # filter:
   #   eventNames:
   #   - BEACON_API_ETH_V1_EVENTS_BLOCK
+  # With execution.head enabled, keep the head events on their own output:
+  # filter:
+  #   excludeEventNames:
+  #   - EXECUTION_HEAD_BLOCK
+  #   - EXECUTION_HEAD_TRANSACTION
+  #   - EXECUTION_HEAD_RECEIPTS
+  #   - EXECUTION_HEAD_LOGS
   config:
     address: localhost:8080
     tls: false
@@ -150,6 +157,9 @@ outputs:
 #   config:
 #     address: localhost:8080
 #     tls: false
+#     headers:
+#       authorization: Someb64Value
+#     maxQueueSize: 256
 #     maxExportBatchSize: 16
 - name: kafka-sink
   type: kafka

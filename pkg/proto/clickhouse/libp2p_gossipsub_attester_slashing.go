@@ -468,6 +468,36 @@ func BuildListLibp2PGossipsubAttesterSlashingQuery(req *ListLibp2PGossipsubAttes
 		}
 	}
 
+	// Add filter for column: outcome
+	if req.Outcome != nil {
+		switch filter := req.Outcome.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("outcome", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("outcome", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("outcome", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("outcome", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("outcome", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("outcome", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("outcome", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("outcome", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("outcome", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: attestation_1_attesting_indices
 	if req.Attestation_1AttestingIndices != nil {
 		switch filter := req.Attestation_1AttestingIndices.Filter.(type) {
@@ -1417,7 +1447,7 @@ func BuildListLibp2PGossipsubAttesterSlashingQuery(req *ListLibp2PGossipsubAttes
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "attestation_1_attesting_indices", "attestation_1_signature", "attestation_1_data_beacon_block_root", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "attestation_1_data_source_root", "attestation_1_data_target_epoch", "attestation_1_data_target_root", "attestation_2_attesting_indices", "attestation_2_signature", "attestation_2_data_beacon_block_root", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "attestation_2_data_source_root", "attestation_2_data_target_epoch", "attestation_2_data_target_root", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+		validFields := []string{"updated_date_time", "event_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "attestation_1_attesting_indices", "attestation_1_signature", "attestation_1_data_beacon_block_root", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "attestation_1_data_source_root", "attestation_1_data_target_epoch", "attestation_1_data_target_root", "attestation_2_attesting_indices", "attestation_2_signature", "attestation_2_data_beacon_block_root", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "attestation_2_data_source_root", "attestation_2_data_target_epoch", "attestation_2_data_target_root", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1429,7 +1459,7 @@ func BuildListLibp2PGossipsubAttesterSlashingQuery(req *ListLibp2PGossipsubAttes
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "attestation_1_attesting_indices", "attestation_1_signature", "NULLIF(`attestation_1_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_1_data_beacon_block_root`", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "NULLIF(`attestation_1_data_source_root`, repeat('\x00', 66)) AS `attestation_1_data_source_root`", "attestation_1_data_target_epoch", "NULLIF(`attestation_1_data_target_root`, repeat('\x00', 66)) AS `attestation_1_data_target_root`", "attestation_2_attesting_indices", "attestation_2_signature", "NULLIF(`attestation_2_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_2_data_beacon_block_root`", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "NULLIF(`attestation_2_data_source_root`, repeat('\x00', 66)) AS `attestation_2_data_source_root`", "attestation_2_data_target_epoch", "NULLIF(`attestation_2_data_target_root`, repeat('\x00', 66)) AS `attestation_2_data_target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "attestation_1_attesting_indices", "attestation_1_signature", "NULLIF(`attestation_1_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_1_data_beacon_block_root`", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "NULLIF(`attestation_1_data_source_root`, repeat('\x00', 66)) AS `attestation_1_data_source_root`", "attestation_1_data_target_epoch", "NULLIF(`attestation_1_data_target_root`, repeat('\x00', 66)) AS `attestation_1_data_target_root`", "attestation_2_attesting_indices", "attestation_2_signature", "NULLIF(`attestation_2_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_2_data_beacon_block_root`", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "NULLIF(`attestation_2_data_source_root`, repeat('\x00', 66)) AS `attestation_2_data_source_root`", "attestation_2_data_target_epoch", "NULLIF(`attestation_2_data_target_root`, repeat('\x00', 66)) AS `attestation_2_data_target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 
 	return BuildParameterizedQuery("libp2p_gossipsub_attester_slashing", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1449,7 +1479,7 @@ func BuildGetLibp2PGossipsubAttesterSlashingQuery(req *GetLibp2PGossipsubAtteste
 	orderByClause := " ORDER BY meta_network_name, wallclock_slot_start_date_time, meta_client_name, peer_id_unique_key, message_id"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "attestation_1_attesting_indices", "attestation_1_signature", "NULLIF(`attestation_1_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_1_data_beacon_block_root`", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "NULLIF(`attestation_1_data_source_root`, repeat('\x00', 66)) AS `attestation_1_data_source_root`", "attestation_1_data_target_epoch", "NULLIF(`attestation_1_data_target_root`, repeat('\x00', 66)) AS `attestation_1_data_target_root`", "attestation_2_attesting_indices", "attestation_2_signature", "NULLIF(`attestation_2_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_2_data_beacon_block_root`", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "NULLIF(`attestation_2_data_source_root`, repeat('\x00', 66)) AS `attestation_2_data_source_root`", "attestation_2_data_target_epoch", "NULLIF(`attestation_2_data_target_root`, repeat('\x00', 66)) AS `attestation_2_data_target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "attestation_1_attesting_indices", "attestation_1_signature", "NULLIF(`attestation_1_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_1_data_beacon_block_root`", "attestation_1_data_slot", "attestation_1_data_index", "attestation_1_data_source_epoch", "NULLIF(`attestation_1_data_source_root`, repeat('\x00', 66)) AS `attestation_1_data_source_root`", "attestation_1_data_target_epoch", "NULLIF(`attestation_1_data_target_root`, repeat('\x00', 66)) AS `attestation_1_data_target_root`", "attestation_2_attesting_indices", "attestation_2_signature", "NULLIF(`attestation_2_data_beacon_block_root`, repeat('\x00', 66)) AS `attestation_2_data_beacon_block_root`", "attestation_2_data_slot", "attestation_2_data_index", "attestation_2_data_source_epoch", "NULLIF(`attestation_2_data_source_root`, repeat('\x00', 66)) AS `attestation_2_data_source_root`", "attestation_2_data_target_epoch", "NULLIF(`attestation_2_data_target_root`, repeat('\x00', 66)) AS `attestation_2_data_target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("libp2p_gossipsub_attester_slashing", columns, qb, orderByClause, 1, 0, options...)

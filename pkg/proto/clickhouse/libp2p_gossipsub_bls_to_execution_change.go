@@ -468,6 +468,36 @@ func BuildListLibp2PGossipsubBlsToExecutionChangeQuery(req *ListLibp2PGossipsubB
 		}
 	}
 
+	// Add filter for column: outcome
+	if req.Outcome != nil {
+		switch filter := req.Outcome.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("outcome", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("outcome", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("outcome", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("outcome", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("outcome", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("outcome", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("outcome", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("outcome", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("outcome", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: exchanging_message_validator_index
 	if req.ExchangingMessageValidatorIndex != nil {
 		switch filter := req.ExchangingMessageValidatorIndex.Filter.(type) {
@@ -993,7 +1023,7 @@ func BuildListLibp2PGossipsubBlsToExecutionChangeQuery(req *ListLibp2PGossipsubB
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "exchanging_message_to_execution_address", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+		validFields := []string{"updated_date_time", "event_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "exchanging_message_to_execution_address", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1005,7 +1035,7 @@ func BuildListLibp2PGossipsubBlsToExecutionChangeQuery(req *ListLibp2PGossipsubB
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "NULLIF(`exchanging_message_to_execution_address`, repeat('\x00', 42)) AS `exchanging_message_to_execution_address`", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "NULLIF(`exchanging_message_to_execution_address`, repeat('\x00', 42)) AS `exchanging_message_to_execution_address`", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 
 	return BuildParameterizedQuery("libp2p_gossipsub_bls_to_execution_change", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1025,7 +1055,7 @@ func BuildGetLibp2PGossipsubBlsToExecutionChangeQuery(req *GetLibp2PGossipsubBls
 	orderByClause := " ORDER BY meta_network_name, wallclock_slot_start_date_time, meta_client_name, peer_id_unique_key, message_id"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "NULLIF(`exchanging_message_to_execution_address`, repeat('\x00', 42)) AS `exchanging_message_to_execution_address`", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "outcome", "exchanging_message_validator_index", "exchanging_message_from_bls_pubkey", "NULLIF(`exchanging_message_to_execution_address`, repeat('\x00', 42)) AS `exchanging_message_to_execution_address`", "exchanging_signature", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("libp2p_gossipsub_bls_to_execution_change", columns, qb, orderByClause, 1, 0, options...)

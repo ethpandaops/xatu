@@ -29,6 +29,7 @@ type Libp2PGossipsubBlsToExecutionChangeRow struct {
 	TopicForkDigestValue string `ch:"topic_fork_digest_value" json:"topic_fork_digest_value"`
 	TopicName string `ch:"topic_name" json:"topic_name"`
 	TopicEncoding string `ch:"topic_encoding" json:"topic_encoding"`
+	Outcome string `ch:"outcome" json:"outcome"`
 	ExchangingMessageValidatorIndex uint32 `ch:"exchanging_message_validator_index" json:"exchanging_message_validator_index"`
 	ExchangingMessageFromBlsPubkey string `ch:"exchanging_message_from_bls_pubkey" json:"exchanging_message_from_bls_pubkey"`
 	ExchangingMessageToExecutionAddress *string `ch:"exchanging_message_to_execution_address" json:"exchanging_message_to_execution_address"`
@@ -72,6 +73,7 @@ func (r *Libp2PGossipsubBlsToExecutionChangeRow) ToProto() *Libp2PGossipsubBlsTo
 	p.TopicForkDigestValue = r.TopicForkDigestValue
 	p.TopicName = r.TopicName
 	p.TopicEncoding = r.TopicEncoding
+	p.Outcome = r.Outcome
 	p.ExchangingMessageValidatorIndex = r.ExchangingMessageValidatorIndex
 	p.ExchangingMessageFromBlsPubkey = r.ExchangingMessageFromBlsPubkey
 	if r.ExchangingMessageToExecutionAddress != nil {

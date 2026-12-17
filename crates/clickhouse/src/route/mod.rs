@@ -154,10 +154,8 @@ impl<B: GeneratedBatch + Flatten> Route for StaticRoute<B> {
 pub fn unsupported_reason(name: Name) -> Option<&'static str> {
     match name {
         Name::BeaconApiEthV1DebugForkChoice
-        | Name::BeaconApiEthV1DebugForkChoiceV2
         | Name::BeaconApiEthV1DebugForkChoiceReorg
-        | Name::BeaconApiEthV1DebugForkChoiceReorgV2 => Some("debug stream not modeled as table output"),
-        Name::BeaconApiEthV1EventsAttestation
+        | Name::BeaconApiEthV1EventsAttestation
         | Name::BeaconApiEthV1EventsBlock
         | Name::BeaconApiEthV1EventsChainReorg
         | Name::BeaconApiEthV1EventsContributionAndProof

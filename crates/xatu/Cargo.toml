@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-default = ["server", "sentry", "cannon", "mimicry", "discovery", "relay-monitor", "consumoor", "cl-mimicry"]
+default = ["server", "sentry", "cannon", "mimicry", "discovery", "relay-monitor", "consumoor", "cl-mimicry", "forky-backfill"]
 server = ["dep:xatu-server", "xatu-run/server"]
 sentry = ["dep:xatu-sentry", "xatu-run/sentry"]
 cannon = ["dep:xatu-cannon", "xatu-run/cannon"]
@@ -19,6 +19,7 @@ discovery = ["dep:xatu-discovery", "xatu-run/discovery"]
 relay-monitor = ["dep:xatu-relay-monitor", "xatu-run/relay-monitor"]
 consumoor = ["dep:xatu-consumoor"]
 cl-mimicry = ["dep:xatu-cl-mimicry"]
+forky-backfill = ["dep:xatu-forky-backfill"]
 heap-profiling = ["tikv-jemallocator/profiling", "xatu-common/heap-profiling"]
 
 [dependencies]
@@ -37,6 +38,7 @@ xatu-discovery = { workspace = true, optional = true }
 xatu-relay-monitor = { workspace = true, optional = true }
 xatu-consumoor = { workspace = true, optional = true }
 xatu-cl-mimicry = { workspace = true, optional = true }
+xatu-forky-backfill = { workspace = true, optional = true }
 
 [dev-dependencies]
 reqwest.workspace = true

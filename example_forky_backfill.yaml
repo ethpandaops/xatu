@@ -1,0 +1,35 @@
+logging: info
+network: mainnet
+
+# Forky's S3 store, as in its store config.
+store:
+  endpoint: https://ams3.digitaloceanspaces.com
+  region: us-east-1
+  bucket: forky-mainnet
+  accessKeyId: ${FORKY_S3_ACCESS_KEY}
+  secretAccessKey: ${FORKY_S3_ACCESS_SECRET}
+  keyPrefix: ""
+
+# Leave out to read all 4,096 three-character prefixes of the frame IDs. To resume
+# a run, list the prefixes it reported unfinished.
+# prefixes: ["00", "01"]
+
+# Only frames fetched in [from, to). `to` is required: the first live row's
+# event_date_time, as docs/forky-backfill.md describes.
+# from: "2023-04-01T00:00:00Z"
+to: "${FORKY_BACKFILL_TO}"
+
+prefixConcurrency: 2
+objectConcurrency: 16
+# Forky's bucket also serves the live Forky; Spaces allows 800 requests per
+# second per bucket.
+maxRequestsPerSecond: 100
+
+# A non-replicated scratch copy of the table on one host; see
+# docs/forky-backfill.md for creating it and copying it over by month.
+outputs:
+  - name: clickhouse
+    type: clickhouse
+    config:
+      dsn: clickhouse://default:password@localhost:9000/forky_backfill
+      failOnMissingTables: false

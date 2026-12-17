@@ -96,6 +96,15 @@ impl Default for Duplicates {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct Latest(Mutex<Option<u64>>);
+
+impl Latest {
+    pub(crate) fn repeats(&self, key: u64) -> bool {
+        self.0.lock().replace(key) == Some(key)
+    }
+}
+
 pub(crate) fn hash_bytes(data: &[u8]) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     data.hash(&mut h);
@@ -109,7 +118,7 @@ pub(crate) struct DuplicateCache {
     pub(crate) fast_confirmation: Duplicates,
     pub(crate) chain_reorg: Duplicates,
     pub(crate) finalized_checkpoint: Duplicates,
-    pub(crate) head: Duplicates,
+    pub(crate) head: Latest,
     pub(crate) head_v3: Duplicates,
     pub(crate) voluntary_exit: Duplicates,
     pub(crate) contribution_and_proof: Duplicates,
@@ -133,7 +142,7 @@ impl DuplicateCache {
             fast_confirmation: d(),
             chain_reorg: d(),
             finalized_checkpoint: d(),
-            head: d(),
+            head: Latest::default(),
             head_v3: d(),
             voluntary_exit: d(),
             contribution_and_proof: d(),
@@ -156,10 +165,20 @@ mod tests {
     #[test]
     fn second_sighting_is_a_duplicate() {
         let c = DuplicateCache::new();
-        assert!(!c.head.seen_bytes(b"a"));
-        assert!(c.head.seen_bytes(b"a"));
-        assert!(!c.head.seen_bytes(b"b"));
         assert!(!c.block.seen_bytes(b"a"));
+        assert!(c.block.seen_bytes(b"a"));
+        assert!(!c.block.seen_bytes(b"b"));
+        assert!(!c.voluntary_exit.seen_bytes(b"a"));
+    }
+
+    #[test]
+    fn a_head_is_a_duplicate_only_while_it_stays_the_latest() {
+        let c = DuplicateCache::new();
+        assert!(!c.head.repeats(1));
+        assert!(c.head.repeats(1));
+        assert!(!c.head.repeats(2));
+        assert!(!c.head.repeats(1));
+        assert!(c.head.repeats(1));
     }
 
     #[tokio::test(start_paused = true)]

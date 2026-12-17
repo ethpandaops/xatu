@@ -441,7 +441,7 @@ impl Sentry {
         let c = &self.dispatcher.cache;
         let converted = match &ev {
             EventKind::Head(h) => {
-                if Self::dedupe_typed(&c.head, h)? {
+                if c.head.repeats(hash_bytes(&serde_json::to_vec(h)?)) {
                     return Ok(());
                 }
                 self.emit(events::head(&w, now, h), stamp).await?;

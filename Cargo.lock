@@ -11774,6 +11774,7 @@ dependencies = [
  "xatu-common",
  "xatu-consumoor",
  "xatu-discovery",
+ "xatu-forky-backfill",
  "xatu-mimicry",
  "xatu-proto",
  "xatu-relay-monitor",
@@ -12065,6 +12066,26 @@ dependencies = [
  "xatu-common",
  "xatu-proto",
  "xatu-testutil",
+]
+
+[[package]]
+name = "xatu-forky-backfill"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "flate2",
+ "futures",
+ "object_store 0.14.2",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "xatu-common",
+ "xatu-ethereum",
+ "xatu-proto",
 ]
 
 [[package]]

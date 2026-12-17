@@ -57,6 +57,9 @@ enum Command {
     /// Runs the consensus layer mimicry processor over Hermes trace events.
     #[cfg(feature = "cl-mimicry")]
     ClMimicry(xatu_cl_mimicry::Args),
+    /// Writes Forky's stored fork choice frames to the outputs as fork choice events.
+    #[cfg(feature = "forky-backfill")]
+    ForkyBackfill(xatu_forky_backfill::Args),
     /// Runs several xatu services in one process.
     Run(xatu_run::Args),
     /// Applies database migrations.
@@ -103,6 +106,8 @@ async fn main() {
         Command::Consumoor(args) => xatu_consumoor::run(args, log).await,
         #[cfg(feature = "cl-mimicry")]
         Command::ClMimicry(args) => xatu_cl_mimicry::run(args, log).await,
+        #[cfg(feature = "forky-backfill")]
+        Command::ForkyBackfill(args) => xatu_forky_backfill::run(args, log).await,
         Command::Run(args) => xatu_run::run(args, log).await,
         Command::Migrate {
             target: MigrateTarget::Clickhouse { dsn },

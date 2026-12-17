@@ -1,0 +1,29 @@
+logging: info
+network: mainnet
+
+# Forky's S3 store, as in its store config.
+store:
+  endpoint: https://ams3.digitaloceanspaces.com
+  region: us-east-1
+  bucket: forky-mainnet
+  accessKeyId: ${FORKY_S3_ACCESS_KEY}
+  secretAccessKey: ${FORKY_S3_ACCESS_SECRET}
+  keyPrefix: ""
+
+# Leave out to read all 256 two-character prefixes of the frame IDs. To resume
+# a run, list the prefixes it reported unfinished.
+# prefixes: ["00", "01"]
+
+# Only frames fetched in [from, to). `to` is required: set it to when live
+# events started reaching the table, so backfilled rows do not replace live ones.
+# from: "2023-04-01T00:00:00Z"
+to: "2026-12-18T00:00:00Z"
+
+prefixConcurrency: 4
+objectConcurrency: 32
+
+outputs:
+  - name: clickhouse
+    type: clickhouse
+    config:
+      dsn: clickhouse://default:password@localhost:9000/default

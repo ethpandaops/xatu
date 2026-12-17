@@ -26,6 +26,9 @@ tables:
       - payload.slot
     columns:
       committee_index: payload.index
+  beacon_api_eth_v1_debug_fork_choice_summary:
+    custom: true
+    events: [BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_V2, BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG_V2]
   beacon_api_eth_v1_events_attestation:
     events: [BEACON_API_ETH_V1_EVENTS_ATTESTATION_V2]
     require:

@@ -628,3 +628,306 @@ cases:
             value: "0"
             input: "NULL"
             success: "false"
+
+  - name: fork choice dumps around a reorg, summarized from the dump after it
+    event:
+      event:
+        name: BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG_V2
+        date_time: "2023-12-17T15:05:28.010Z"
+        id: fork-choice-reorg-1
+      meta:
+        client:
+          <<: *client
+          eth_v1_debug_fork_choice_reorg_v2:
+            before: { request_epoch: { number: "250003", start_date_time: "2023-12-17T14:59:35Z" }, request_slot: { number: "8000125", start_date_time: "2023-12-17T15:05:23Z" }, requested_at_slot_start_diff_ms: "3100", request_duration_ms: "120", timestamp: "2023-12-17T15:05:26.100Z" }
+            after: { request_epoch: { number: "250003", start_date_time: "2023-12-17T14:59:35Z" }, request_slot: { number: "8000125", start_date_time: "2023-12-17T15:05:23Z" }, requested_at_slot_start_diff_ms: "4400", request_duration_ms: "95", timestamp: "2023-12-17T15:05:27.400Z" }
+      eth_v1_fork_choice_reorg_v2:
+        event: { slot: "8000125", depth: "1", old_head_block: "0x0000000000000000000000000000000000000000000000000000000000000008", new_head_block: "0x000000000000000000000000000000000000000000000000000000000000000e", epoch: "250003" }
+        before:
+          justified_checkpoint: { epoch: "250002", root: "0x0000000000000000000000000000000000000000000000000000000000000004" }
+          finalized_checkpoint: { epoch: "250001", root: "0x0000000000000000000000000000000000000000000000000000000000000003" }
+          fork_choice_nodes:
+            - slot: "8000032"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000003"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000001"
+              justified_epoch: "250000"
+              finalized_epoch: "249999"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000003"
+            - slot: "8000064"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000003"
+              justified_epoch: "250001"
+              finalized_epoch: "250000"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000004"
+            - slot: "8000120"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000005"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000005"
+            - slot: "8000121"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000006"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000005"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "60"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000006"
+            - slot: "8000122"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000008"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000006"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "0"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000008"
+        after:
+          extra_data: '{"head_root":"0x000000000000000000000000000000000000000000000000000000000000000e","proposer_boost_root":"0x000000000000000000000000000000000000000000000000000000000000000e"}'
+          justified_checkpoint: { epoch: "250002", root: "0x0000000000000000000000000000000000000000000000000000000000000004" }
+          finalized_checkpoint: { epoch: "250001", root: "0x0000000000000000000000000000000000000000000000000000000000000003" }
+          fork_choice_nodes:
+            - slot: "8000020"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000001"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000000"
+              justified_epoch: "250000"
+              finalized_epoch: "249999"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000001"
+            - slot: "8000025"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000002"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000001"
+              justified_epoch: "250000"
+              finalized_epoch: "249999"
+              weight: "5"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000002"
+            - slot: "8000032"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000003"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000001"
+              justified_epoch: "250000"
+              finalized_epoch: "249999"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000003"
+            - slot: "8000064"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000003"
+              justified_epoch: "250001"
+              finalized_epoch: "250000"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000004"
+            - slot: "8000120"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000005"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "100"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000005"
+            - slot: "8000121"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000006"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000005"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "30"
+              validity: optimistic
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000006"
+            - slot: "8000121"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000005"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "70"
+              validity: valid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000007"
+            - slot: "8000121"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "70"
+              validity: invalid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000007"
+              payload_status: 1
+            - slot: "8000122"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000008"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000006"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "30"
+              validity: optimistic
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000008"
+            - slot: "8000122"
+              block_root: "0x000000000000000000000000000000000000000000000000000000000000000f"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "0"
+              validity: valid
+              execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000f"
+            - slot: "8000123"
+              block_root: "0x000000000000000000000000000000000000000000000000000000000000000b"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "0"
+              validity: valid
+              execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000b"
+            - slot: "8000123"
+              block_root: "0x000000000000000000000000000000000000000000000000000000000000000e"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000007"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "0"
+              validity: valid
+              execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000e"
+            - slot: "8000124"
+              block_root: "0x0000000000000000000000000000000000000000000000000000000000000009"
+              parent_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+              justified_epoch: "250002"
+              finalized_epoch: "250001"
+              weight: "0"
+              validity: invalid
+              execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000009"
+    tables:
+      beacon_api_eth_v1_debug_fork_choice_summary:
+        - <<: [*client_columns, *no_server_columns]
+          event_date_time: 1702825527400
+          trigger: reorg
+          wallclock_slot: 8000125
+          wallclock_slot_start_date_time: 1702825523
+          wallclock_epoch: 250003
+          wallclock_epoch_start_date_time: 1702825175
+          requested_at_slot_start_diff_ms: 4400
+          request_duration_ms: 95
+          justified_epoch: 250002
+          justified_root: "0x0000000000000000000000000000000000000000000000000000000000000004"
+          finalized_epoch: 250001
+          finalized_root: "0x0000000000000000000000000000000000000000000000000000000000000003"
+          head_block_root: "0x000000000000000000000000000000000000000000000000000000000000000e"
+          head_slot: 8000123
+          head_weight: 0
+          head_execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000e"
+          head_justified_epoch: 250002
+          head_finalized_epoch: 250001
+          client_head_block_root: "0x000000000000000000000000000000000000000000000000000000000000000e"
+          newest_slot: 8000124
+          node_count: 13
+          block_count: 12
+          oldest_slot: 8000020
+          optimistic_block_count: 2
+          invalid_block_count: 1
+          branch_count: 5
+          branch_head_roots: ["0x000000000000000000000000000000000000000000000000000000000000000e", "0x0000000000000000000000000000000000000000000000000000000000000008", "0x0000000000000000000000000000000000000000000000000000000000000009", "0x000000000000000000000000000000000000000000000000000000000000000b", "0x000000000000000000000000000000000000000000000000000000000000000f"]
+          branch_head_slots: [8000123, 8000122, 8000124, 8000123, 8000122]
+          branch_fork_slots: [8000123, 8000120, 8000064, 8000121, 8000121]
+          branch_weights: [0, 30, 0, 0, 0]
+          branch_head_chain_weights: [0, 70, 100, 0, 0]
+          reorg_slot: 8000125
+          reorg_depth: 1
+          reorg_old_head_block: "0x0000000000000000000000000000000000000000000000000000000000000008"
+          reorg_new_head_block: "0x000000000000000000000000000000000000000000000000000000000000000e"
+          meta_consensus_version: v4.5.6-abc
+          meta_consensus_version_major: "4"
+          meta_consensus_version_minor: "5"
+          meta_consensus_version_patch: "6"
+          meta_consensus_implementation: lighthouse
+          meta_client_clock_drift: null
+    readback:
+      beacon_api_eth_v1_debug_fork_choice_summary:
+        order_by: event_date_time
+        rows:
+          - event_date_time: "2023-12-17 15:05:27.400"
+            trigger: reorg
+            request_duration_ms: "95"
+            client_head_block_root: "0x000000000000000000000000000000000000000000000000000000000000000e"
+            reorg_depth: "1"
+            branch_head_roots: "['0x000000000000000000000000000000000000000000000000000000000000000e','0x0000000000000000000000000000000000000000000000000000000000000008','0x0000000000000000000000000000000000000000000000000000000000000009','0x000000000000000000000000000000000000000000000000000000000000000b','0x000000000000000000000000000000000000000000000000000000000000000f']"
+            branch_head_chain_weights: "[0,70,100,0,0]"
+
+  - name: fork choice dump whose parent links form a cycle still summarizes
+    event:
+      event:
+        name: BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_V2
+        date_time: "2023-12-17T15:05:28.010Z"
+        id: fork-choice-cycle-1
+      meta:
+        client:
+          <<: *client
+          eth_v1_debug_fork_choice_v2:
+            snapshot: { request_slot: { number: "8000125", start_date_time: "2023-12-17T15:05:23Z" }, timestamp: "2023-12-17T15:05:26.100Z" }
+      eth_v1_fork_choice_v2:
+        justified_checkpoint: { epoch: "250002", root: "0x000000000000000000000000000000000000000000000000000000000000000a" }
+        finalized_checkpoint: { epoch: "250001", root: "0x000000000000000000000000000000000000000000000000000000000000000a" }
+        fork_choice_nodes:
+          - { slot: "10", block_root: "0x000000000000000000000000000000000000000000000000000000000000000a", parent_root: "0x000000000000000000000000000000000000000000000000000000000000000b", weight: "1", validity: valid, execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000a" }
+          - { slot: "11", block_root: "0x000000000000000000000000000000000000000000000000000000000000000b", parent_root: "0x000000000000000000000000000000000000000000000000000000000000000a", weight: "1", validity: valid, execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000b" }
+    tables:
+      beacon_api_eth_v1_debug_fork_choice_summary:
+        - <<: [*client_columns, *no_server_columns]
+          event_date_time: 1702825526100
+          trigger: interval
+          wallclock_slot: 8000125
+          wallclock_slot_start_date_time: 1702825523
+          wallclock_epoch: 0
+          wallclock_epoch_start_date_time: 0
+          requested_at_slot_start_diff_ms: 0
+          request_duration_ms: null
+          justified_epoch: 250002
+          justified_root: "0x000000000000000000000000000000000000000000000000000000000000000a"
+          finalized_epoch: 250001
+          finalized_root: "0x000000000000000000000000000000000000000000000000000000000000000a"
+          head_block_root: "0x000000000000000000000000000000000000000000000000000000000000000b"
+          head_slot: 11
+          head_weight: 1
+          head_execution_block_hash: "0xee0000000000000000000000000000000000000000000000000000000000000b"
+          head_justified_epoch: null
+          head_finalized_epoch: null
+          client_head_block_root: null
+          newest_slot: 11
+          node_count: 2
+          block_count: 2
+          oldest_slot: 10
+          optimistic_block_count: 0
+          invalid_block_count: 0
+          branch_count: 1
+          branch_head_roots: ["0x000000000000000000000000000000000000000000000000000000000000000b"]
+          branch_head_slots: [11]
+          branch_fork_slots: [11]
+          branch_weights: [1]
+          branch_head_chain_weights: [1]
+          reorg_slot: null
+          reorg_depth: null
+          reorg_old_head_block: null
+          reorg_new_head_block: null
+          meta_consensus_version: v4.5.6-abc
+          meta_consensus_version_major: "4"
+          meta_consensus_version_minor: "5"
+          meta_consensus_version_patch: "6"
+          meta_consensus_implementation: lighthouse
+          meta_client_clock_drift: null
+
+  - name: fork choice dump without nodes is rejected
+    event:
+      event:
+        name: BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_V2
+        date_time: "2023-12-17T15:05:28.010Z"
+        id: fork-choice-empty-1
+      meta:
+        client:
+          <<: *client
+          eth_v1_debug_fork_choice_v2:
+            snapshot: { request_slot: { number: "8000125", start_date_time: "2023-12-17T15:05:23Z" }, timestamp: "2023-12-17T15:05:26.100Z" }
+      eth_v1_fork_choice_v2:
+        justified_checkpoint: { epoch: "250002", root: "0x0000000000000000000000000000000000000000000000000000000000000004" }
+        finalized_checkpoint: { epoch: "250001", root: "0x0000000000000000000000000000000000000000000000000000000000000003" }
+        fork_choice_nodes: []
+    invalid: [beacon_api_eth_v1_debug_fork_choice_summary]

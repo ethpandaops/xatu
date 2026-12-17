@@ -16,6 +16,7 @@
 
 pub(crate) mod beacon_api_eth_v1_beacon_blob;
 pub(crate) mod beacon_api_eth_v1_beacon_committee;
+pub(crate) mod beacon_api_eth_v1_debug_fork_choice_summary;
 pub(crate) mod beacon_api_eth_v1_events_attestation;
 pub(crate) mod beacon_api_eth_v1_events_blob_sidecar;
 pub(crate) mod beacon_api_eth_v1_events_block;

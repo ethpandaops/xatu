@@ -65,7 +65,7 @@ message BeaconApiEthV1DebugForkChoiceSummary {
   repeated uint32 branch_fork_slots = 37;
   // Fork choice weight, as the client reports it, of each branch's first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root
   repeated uint64 branch_weights = 38;
-  // Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root
+  // Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root, and 0 both for a zero weight and when the branch does not meet the heaviest chain
   repeated uint64 branch_heaviest_chain_weights = 39;
   // Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps
   google.protobuf.UInt32Value reorg_slot = 40;
@@ -184,7 +184,7 @@ message ListBeaconApiEthV1DebugForkChoiceSummaryRequest {
   ArrayUInt32Filter branch_fork_slots = 29;
   // Filter by branch_weights - Fork choice weight, as the client reports it, of each branch's first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root (optional)
   ArrayUInt64Filter branch_weights = 30;
-  // Filter by branch_heaviest_chain_weights - Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root (optional)
+  // Filter by branch_heaviest_chain_weights - Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root, and 0 both for a zero weight and when the branch does not meet the heaviest chain (optional)
   ArrayUInt64Filter branch_heaviest_chain_weights = 31;
   // Filter by reorg_slot - Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps (optional)
   NullableUInt32Filter reorg_slot = 32;

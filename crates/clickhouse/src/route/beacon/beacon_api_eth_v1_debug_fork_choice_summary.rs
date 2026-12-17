@@ -92,8 +92,12 @@ fn client_head(extra_data: &str) -> Option<String> {
     CLIENT_HEAD_KEYS
         .iter()
         .find_map(|k| extra.get(*k)?.as_str())
-        .filter(|r| r.len() == ZERO_ROOT.len() && r.starts_with("0x"))
+        .filter(|r| is_root(r))
         .map(str::to_lowercase)
+}
+
+fn is_root(r: &str) -> bool {
+    r.len() == ZERO_ROOT.len() && r.starts_with("0x") && r[2..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn present<'a>(blocks: &HashMap<&'a str, Block<'a>>, c: Option<&'a CheckpointV2>) -> Option<&'a str> {
@@ -152,6 +156,19 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
         leaves.push(heaviest);
     }
 
+    let on_heaviest_chain = |r: &str| r == heaviest || next_on_heaviest_chain.contains_key(r);
+    let mut by_slot: Vec<&str> = blocks.keys().copied().collect();
+    by_slot.sort_by_key(|r| blocks[r].slot);
+    let mut forks: HashMap<&str, (Option<&str>, &str)> = HashMap::with_capacity(blocks.len());
+    for r in by_slot {
+        let fork = match blocks[r].parent {
+            Some(p) if on_heaviest_chain(p) => (Some(p), r),
+            Some(p) => forks.get(p).copied().unwrap_or((None, r)),
+            None => (None, r),
+        };
+        forks.insert(r, fork);
+    }
+
     let hw = &blocks[heaviest];
     let mut branches: Vec<Branch<'_>> = leaves
         .iter()
@@ -160,22 +177,13 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
             let (fork_slot, weight, heaviest_chain_weight) = if leaf == heaviest {
                 (hw.slot, hw.weight, hw.weight)
             } else {
-                let mut first = leaf;
-                let mut fork = lb.parent;
-                while let Some(f) = fork {
-                    if f == heaviest || next_on_heaviest_chain.contains_key(f) {
-                        break;
-                    }
-                    first = f;
-                    fork = blocks[f].parent;
-                }
-                match fork {
-                    Some(f) => (
+                match forks.get(leaf).copied().unwrap_or((None, leaf)) {
+                    (Some(f), first) => (
                         blocks[f].slot,
                         blocks[first].weight,
                         next_on_heaviest_chain.get(f).map_or(0, |c| blocks[c].weight),
                     ),
-                    None => (0, blocks[first].weight, 0),
+                    (None, first) => (0, blocks[first].weight, 0),
                 }
             };
             Branch {
@@ -213,11 +221,24 @@ impl Batch {
         event: &DecoratedEvent,
         fc: &ForkChoiceV2,
         snapshot: &ForkChoiceSnapshotV2,
+        trigger: &str,
         reorg: Option<&EventChainReorgV2>,
     ) -> Result<(), FlattenError> {
         let (Some(justified), Some(finalized)) = (&fc.justified_checkpoint, &fc.finalized_checkpoint) else {
             return Err(invalid("nil checkpoint"));
         };
+        let roots = [justified.root.as_str(), finalized.root.as_str()]
+            .into_iter()
+            .chain(fc.fork_choice_nodes.iter().map(|n| n.block_root.as_str()))
+            .chain(
+                fc.fork_choice_nodes
+                    .iter()
+                    .map(|n| n.parent_root.as_str())
+                    .filter(|r| !r.is_empty()),
+            );
+        if let Some(bad) = roots.into_iter().find(|r| !is_root(r)) {
+            return Err(invalid(format!("malformed root {bad:?}")));
+        }
         let Some(s) = summarize(fc) else {
             return Err(invalid("no valid fork choice nodes"));
         };
@@ -228,8 +249,7 @@ impl Batch {
         self.updated_date_time.push(now_secs());
         self.event_date_time
             .push(snapshot.timestamp.as_ref().or(event_ts(event)));
-        self.trigger
-            .push(if reorg.is_some() { "reorg" } else { "interval" });
+        self.trigger.push(trigger);
         self.wallclock_slot.push(slot as u32);
         self.wallclock_slot_start_date_time.push(slot_start);
         self.wallclock_epoch.push(epoch as u32);
@@ -299,13 +319,13 @@ impl Flatten for Batch {
                 let Some(snapshot) = &a.snapshot else {
                     return Err(invalid("nil Snapshot"));
                 };
-                self.push_summary(event, fc, snapshot, None)
+                self.push_summary(event, fc, snapshot, "interval", None)
             }
             (Some(Data::EthV1ForkChoiceReorgV2(r)), Some(AdditionalData::EthV1DebugForkChoiceReorgV2(a))) => {
                 let (Some(fc), Some(snapshot)) = (&r.after, &a.after) else {
                     return Err(invalid("fork choice reorg without an after snapshot"));
                 };
-                self.push_summary(event, fc, snapshot, Some(&r.event.clone().unwrap_or_default()))
+                self.push_summary(event, fc, snapshot, "reorg", r.event.as_ref())
             }
             (Some(Data::EthV1ForkChoiceV2(_)), _) => {
                 Err(invalid("nil additional EthV1DebugForkChoiceV2 data"))

@@ -83,7 +83,7 @@ type BeaconApiEthV1DebugForkChoiceSummary struct {
 	BranchForkSlots []uint32 `protobuf:"varint,37,rep,packed,name=branch_fork_slots,json=branchForkSlots,proto3" json:"branch_fork_slots,omitempty"`
 	// Fork choice weight, as the client reports it, of each branch's first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root
 	BranchWeights []uint64 `protobuf:"varint,38,rep,packed,name=branch_weights,json=branchWeights,proto3" json:"branch_weights,omitempty"`
-	// Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root
+	// Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root, and 0 both for a zero weight and when the branch does not meet the heaviest chain
 	BranchHeaviestChainWeights []uint64 `protobuf:"varint,39,rep,packed,name=branch_heaviest_chain_weights,json=branchHeaviestChainWeights,proto3" json:"branch_heaviest_chain_weights,omitempty"`
 	// Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps
 	ReorgSlot *wrapperspb.UInt32Value `protobuf:"bytes,40,opt,name=reorg_slot,json=reorgSlot,proto3" json:"reorg_slot,omitempty"`
@@ -604,7 +604,7 @@ type ListBeaconApiEthV1DebugForkChoiceSummaryRequest struct {
 	BranchForkSlots *ArrayUInt32Filter `protobuf:"bytes,29,opt,name=branch_fork_slots,json=branchForkSlots,proto3" json:"branch_fork_slots,omitempty"`
 	// Filter by branch_weights - Fork choice weight, as the client reports it, of each branch's first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root (optional)
 	BranchWeights *ArrayUInt64Filter `protobuf:"bytes,30,opt,name=branch_weights,json=branchWeights,proto3" json:"branch_weights,omitempty"`
-	// Filter by branch_heaviest_chain_weights - Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root (optional)
+	// Filter by branch_heaviest_chain_weights - Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch's fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root, and 0 both for a zero weight and when the branch does not meet the heaviest chain (optional)
 	BranchHeaviestChainWeights *ArrayUInt64Filter `protobuf:"bytes,31,opt,name=branch_heaviest_chain_weights,json=branchHeaviestChainWeights,proto3" json:"branch_heaviest_chain_weights,omitempty"`
 	// Filter by reorg_slot - Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps (optional)
 	ReorgSlot *NullableUInt32Filter `protobuf:"bytes,32,opt,name=reorg_slot,json=reorgSlot,proto3" json:"reorg_slot,omitempty"`

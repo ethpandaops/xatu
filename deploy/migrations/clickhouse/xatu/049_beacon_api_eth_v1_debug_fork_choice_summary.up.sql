@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS beacon_api_eth_v1_debug_fork_choice_summary_local ON 
     `branch_tip_slots` Array(UInt32) COMMENT 'Slot of each branch''s newest block' CODEC(ZSTD(1)),
     `branch_fork_slots` Array(UInt32) COMMENT 'Slot of the block where each branch leaves the heaviest chain, heaviest_slot for the branch holding heaviest_block_root, and 0 when the branch does not meet that chain within the dump' CODEC(ZSTD(1)),
     `branch_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of each branch''s first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root' CODEC(ZSTD(1)),
-    `branch_heaviest_chain_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch''s fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root' CODEC(ZSTD(1)),
+    `branch_heaviest_chain_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch''s fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root, and 0 both for a zero weight and when the branch does not meet the heaviest chain' CODEC(ZSTD(1)),
     `reorg_slot` Nullable(UInt32) COMMENT 'Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps' CODEC(ZSTD(1)),
     `reorg_depth` Nullable(UInt16) COMMENT 'Depth of the chain reorg event' CODEC(ZSTD(1)),
     `reorg_old_head_block` Nullable(FixedString(66)) COMMENT 'Head block the node left in the chain reorg event' CODEC(ZSTD(1)),

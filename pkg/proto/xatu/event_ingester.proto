@@ -2993,6 +2993,11 @@ message Event {
     LIBP2P_TRACE_GOSSIPSUB_PROPOSER_SLASHING = 165;
     LIBP2P_TRACE_GOSSIPSUB_VOLUNTARY_EXIT = 166;
     LIBP2P_TRACE_GOSSIPSUB_BLS_TO_EXECUTION_CHANGE = 167;
+
+    EXECUTION_HEAD_BLOCK = 168;
+    EXECUTION_HEAD_TRANSACTION = 169;
+    EXECUTION_HEAD_RECEIPTS = 170;
+    EXECUTION_HEAD_LOGS = 171;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3436,6 +3441,48 @@ message ExecutionTransactionGas {
   google.protobuf.UInt64Value gas_refund = 7 [ json_name = "gas_refund" ];
   google.protobuf.UInt64Value state_gas_refund = 8
       [ json_name = "state_gas_refund" ];
+}
+
+// ExecutionHeadBlock is an execution block collected at chain head, before
+// finality. Head blocks are keyed by hash and may later be orphaned: which of
+// them were canonical is decided against canonical_execution_block once the
+// block is finalized.
+message ExecutionHeadBlock {
+  ExecutionBlock block = 1 [ json_name = "block" ];
+  // The number of transactions in the block, so a reader can tell when a
+  // chunk of them is missing.
+  uint32 transaction_count = 2 [ json_name = "transaction_count" ];
+  // The number of logs in the block. Unset when the collector's node served
+  // no receipts for the block, which happens for a block it never adopted.
+  google.protobuf.UInt32Value log_count = 3 [ json_name = "log_count" ];
+}
+
+// ExecutionHeadTransaction is a chunk of one head block's transactions.
+message ExecutionHeadTransaction {
+  string block_hash = 1 [ json_name = "block_hash" ];
+  uint64 block_number = 2 [ json_name = "block_number" ];
+  google.protobuf.Timestamp block_date_time = 3
+      [ json_name = "block_date_time" ];
+  repeated ExecutionTransaction transactions = 4
+      [ json_name = "transactions" ];
+}
+
+// ExecutionHeadReceipts is a chunk of one head block's receipts.
+message ExecutionHeadReceipts {
+  string block_hash = 1 [ json_name = "block_hash" ];
+  uint64 block_number = 2 [ json_name = "block_number" ];
+  google.protobuf.Timestamp block_date_time = 3
+      [ json_name = "block_date_time" ];
+  repeated ExecutionReceipt receipts = 4 [ json_name = "receipts" ];
+}
+
+// ExecutionHeadLogs is a chunk of one head block's logs.
+message ExecutionHeadLogs {
+  string block_hash = 1 [ json_name = "block_hash" ];
+  uint64 block_number = 2 [ json_name = "block_number" ];
+  google.protobuf.Timestamp block_date_time = 3
+      [ json_name = "block_date_time" ];
+  repeated ExecutionLog logs = 4 [ json_name = "logs" ];
 }
 
 // EL cannon canonical execution datasets (cryo). Each ExecutionCanonical<X> is
@@ -4095,6 +4142,14 @@ message DecoratedEvent {
         [ json_name = "LIBP2P_TRACE_GOSSIPSUB_VOLUNTARY_EXIT" ];
     xatu.eth.v2.SignedBLSToExecutionChangeV2 libp2p_trace_gossipsub_bls_to_execution_change = 288
         [ json_name = "LIBP2P_TRACE_GOSSIPSUB_BLS_TO_EXECUTION_CHANGE" ];
+    ExecutionHeadBlock execution_head_block = 289
+        [ json_name = "EXECUTION_HEAD_BLOCK" ];
+    ExecutionHeadTransaction execution_head_transaction = 290
+        [ json_name = "EXECUTION_HEAD_TRANSACTION" ];
+    ExecutionHeadReceipts execution_head_receipts = 291
+        [ json_name = "EXECUTION_HEAD_RECEIPTS" ];
+    ExecutionHeadLogs execution_head_logs = 292
+        [ json_name = "EXECUTION_HEAD_LOGS" ];
   };
 }
 

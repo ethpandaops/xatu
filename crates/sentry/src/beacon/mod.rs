@@ -26,7 +26,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use crate::config::EthereumConfig;
 use xatu_common::duration;
 use xatu_ethereum::{
-    beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
+    beacon::{self as eth_beacon, ChainConfig, add_fork_aliases, error, spec_u64},
     wallclock::{Clock, Wallclock},
 };
 
@@ -250,12 +250,14 @@ impl BeaconNode {
     }
 
     async fn fetch_spec(&self) -> Result<()> {
-        let raw = self
+        let mut raw = self
             .client
             .get_config_spec::<HashMap<String, serde_json::Value>>()
             .await
-            .map_err(error)?;
-        let spec = ChainSpec::parse(&raw.data)?;
+            .map_err(error)?
+            .data;
+        add_fork_aliases(&mut raw);
+        let spec = ChainSpec::parse(&raw)?;
         self.meta_mut().spec = Some(spec);
         Ok(())
     }

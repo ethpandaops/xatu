@@ -380,7 +380,8 @@ impl BeaconNode {
     }
 
     async fn refresh_metadata(&self) -> Result<()> {
-        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
+        let mut raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
+        eth_beacon::add_fork_aliases(&mut raw);
         let genesis: GenesisData = self.client.get_beacon_genesis().await.map_err(error)?.data;
         let version = self.client.get_node_version().await.map_err(error)?.data.version;
         let ChainConfig {
@@ -439,7 +440,8 @@ impl BeaconNode {
     }
 
     async fn refresh_spec(&self) -> Result<()> {
-        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
+        let mut raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
+        eth_beacon::add_fork_aliases(&mut raw);
         let current = self.meta()?;
         let mut spec = (*current.spec).clone();
         set_fork_epochs(&mut spec, &raw);

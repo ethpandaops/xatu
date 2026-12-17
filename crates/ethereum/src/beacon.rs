@@ -49,14 +49,51 @@ pub fn endpoint(client: &BeaconNodeHttpClient, path: &[&str]) -> Option<reqwest:
     Some(url)
 }
 
-/// The `Eth-Consensus-Version` header of a beacon API response, or an empty string without one.
+// Lodestar calls the PQ fork `izar`, in fork names and in spec keys.
+const FORK_ALIASES: [(&str, &str); 1] = [("izar", "pq")];
+
+/// The name Lighthouse's `ForkName` gives the fork a beacon node calls `name`.
+pub fn fork_name(name: &str) -> &str {
+    FORK_ALIASES
+        .iter()
+        .find(|(alias, _)| alias.eq_ignore_ascii_case(name))
+        .map_or(name, |&(_, fork)| fork)
+}
+
+/// The fork named by the `Eth-Consensus-Version` header of a beacon API response, as [`fork_name`]
+/// names it, or an empty string without one.
 pub fn consensus_version(response: &reqwest::Response) -> String {
-    response
-        .headers()
-        .get("Eth-Consensus-Version")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string()
+    fork_name(
+        response
+            .headers()
+            .get("Eth-Consensus-Version")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default(),
+    )
+    .to_string()
+}
+
+/// A versioned beacon API response body with its `version` field named by [`fork_name`].
+pub fn versioned_body(body: &[u8]) -> serde_json::Result<Value> {
+    let mut value: Value = serde_json::from_slice(body)?;
+    if let Some(Value::String(version)) = value.get_mut("version") {
+        *version = fork_name(version).to_string();
+    }
+    Ok(value)
+}
+
+/// Adds the `{FORK}_FORK_EPOCH` and `{FORK}_FORK_VERSION` keys of a `/eth/v1/config/spec` response
+/// that name a fork by an alias under the name [`fork_name`] gives it.
+pub fn add_fork_aliases<S: BuildHasher>(spec: &mut HashMap<String, Value, S>) {
+    for (alias, fork) in FORK_ALIASES {
+        for field in ["EPOCH", "VERSION"] {
+            let aliased = format!("{}_FORK_{field}", alias.to_uppercase());
+            if let Some(value) = spec.get(&aliased).cloned() {
+                spec.entry(format!("{}_FORK_{field}", fork.to_uppercase()))
+                    .or_insert(value);
+            }
+        }
+    }
 }
 
 /// Whether a beacon API response body is SSZ rather than JSON.
@@ -120,6 +157,27 @@ mod tests {
             .iter()
             .map(|(k, v)| ((*k).to_string(), Value::String((*v).to_string())))
             .collect()
+    }
+
+    #[test]
+    fn lodestar_fork_names_name_lighthouse_forks() {
+        assert_eq!(fork_name("izar"), "pq");
+        assert_eq!(fork_name("IZAR"), "pq");
+        assert_eq!(fork_name("pq"), "pq");
+        assert_eq!(fork_name("heze"), "heze");
+        assert_eq!(fork_name(""), "");
+
+        let body = versioned_body(br#"{"version":"izar","data":{}}"#).unwrap();
+        assert_eq!(body["version"], "pq");
+
+        let mut lodestar = spec(&[("IZAR_FORK_EPOCH", "0"), ("IZAR_FORK_VERSION", "0x90000000")]);
+        add_fork_aliases(&mut lodestar);
+        assert_eq!(spec_u64(&lodestar, "PQ_FORK_EPOCH"), Some(0));
+        assert_eq!(lodestar["PQ_FORK_VERSION"], "0x90000000");
+
+        let mut both = spec(&[("IZAR_FORK_EPOCH", "5"), ("PQ_FORK_EPOCH", "7")]);
+        add_fork_aliases(&mut both);
+        assert_eq!(spec_u64(&both, "PQ_FORK_EPOCH"), Some(7));
     }
 
     #[test]

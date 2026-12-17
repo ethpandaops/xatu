@@ -5,11 +5,12 @@ use eth2::{
     types::{Accept, BlockId},
 };
 use serde::Deserialize;
+use serde_json::Value;
 use ssz::Encode;
 use types::{BeaconBlock, BeaconBlockRef, ExecPayload, ForkName, Hash256, SignedBeaconBlock};
 pub(crate) use xatu_ethereum::beacon_block::{payload_attestation_data, signed_bid};
 use xatu_ethereum::{
-    beacon::consensus_version,
+    beacon::{consensus_version, versioned_body},
     beacon_block::{SignedBlock, event_block_v2, heze_message, message},
     heze,
 };
@@ -121,12 +122,6 @@ struct Data<T> {
     data: T,
 }
 
-#[derive(Deserialize)]
-struct Version {
-    #[serde(default)]
-    version: String,
-}
-
 /// `GET beacon/blocks/{block_root}` as JSON, returning `None` on a 404. Lighthouse's
 /// [`BeaconNodeHttpClient::get_beacon_blocks`] decodes Heze blocks as an earlier draft of the fork,
 /// so they decode as [`heze::SignedBeaconBlock`] instead.
@@ -143,19 +138,18 @@ pub(crate) async fn fetch(
         return Ok(None);
     };
     let header = consensus_version(&response);
-    let bytes = response.bytes().await?;
+    let body = versioned_body(&response.bytes().await?).map_err(eth2::Error::InvalidJson)?;
     let version = if header.is_empty() {
-        serde_json::from_slice::<Version>(&bytes).map_or(header, |v| v.version)
+        body.get("version").and_then(Value::as_str).unwrap_or_default()
     } else {
-        header
+        header.as_str()
     };
     let block = if version == "heze" {
-        serde_json::from_slice::<Data<heze::SignedBeaconBlock<Spec>>>(&bytes)
-            .map(|d| SignedBlock::Heze(d.data))
+        serde_json::from_value::<Data<heze::SignedBeaconBlock<Spec>>>(body).map(|d| SignedBlock::Heze(d.data))
     } else {
-        serde_json::from_slice::<
+        serde_json::from_value::<
             ForkVersionedResponse<SignedBeaconBlock<Spec>, ExecutionOptimisticFinalizedMetadata>,
-        >(&bytes)
+        >(body)
         .map(|r| SignedBlock::Lighthouse(r.data))
     };
     block.map(Some).map_err(eth2::Error::InvalidJson)
@@ -168,10 +162,46 @@ mod tests {
 
     use super::*;
 
+    #[tokio::test]
+    async fn lodestar_izar_blocks_decode_as_pq_blocks() {
+        let block: Value = serde_json::from_str(include_str!(
+            "../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json"
+        ))
+        .unwrap();
+        let app = axum::Router::new().route(
+            "/eth/v2/beacon/blocks/{block_id}",
+            axum::routing::get(move || async move {
+                (
+                    [("Eth-Consensus-Version", "izar")],
+                    axum::Json(serde_json::json!({
+                        "version": "izar",
+                        "execution_optimistic": false,
+                        "finalized": false,
+                        "data": block,
+                    })),
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let client = xatu_ethereum::beacon::client(
+            xatu_ethereum::beacon::parse_address(&address).unwrap(),
+            reqwest::Client::new(),
+            std::time::Duration::from_secs(5),
+        );
+
+        let block = fetch(&client, Hash256::ZERO).await.unwrap().unwrap();
+        assert!(matches!(block, SignedBlock::Lighthouse(SignedBeaconBlock::Pq(_))));
+        let data = convert(&block).unwrap();
+        assert_eq!((data.version.to_string(), data.slot), ("pq".to_string(), 10617));
+        assert_eq!(data.event.version, BlockVersion::Pq as i32);
+    }
+
     #[test]
     fn pq_blocks_convert_with_their_xmss_signatures() {
         let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
-        let json: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let json: Value = serde_json::from_str(raw).unwrap();
         let block = SignedBlock::Lighthouse(SignedBeaconBlock::Pq(
             serde_json::from_str::<SignedBeaconBlockPq<Spec>>(raw).unwrap(),
         ));

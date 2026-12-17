@@ -94,6 +94,10 @@ impl Sentry {
         if data.slot < w.current_slot().saturating_sub(16) {
             return;
         }
+        if let Ok(payload) = signed.message().body().execution_payload() {
+            self.execution
+                .on_execution_block(types::ExecPayload::block_hash(&payload).into_root());
+        }
         if matches!(data.version, ForkName::Base | ForkName::Altair) {
             tracing::warn!(
                 module = "sentry",

@@ -506,6 +506,7 @@ impl Sentry {
                 if Self::dedupe_typed(&c.execution_payload, e)? {
                     return Ok(());
                 }
+                self.execution.on_execution_block(e.block_hash.into_root());
                 events::execution_payload(&w, now, e)
             }
             EventKind::ExecutionPayloadGossip(e) => {

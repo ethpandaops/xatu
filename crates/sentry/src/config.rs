@@ -83,6 +83,15 @@ pub struct ExecutionConfig {
     pub circuit_breaker_failure_threshold: i64,
     pub circuit_breaker_reset_timeout: i64,
     pub state_size: StateSizeConfig,
+    pub head: HeadConfig,
+}
+
+/// `execution.head`: collect execution blocks at chain head by hash and send them as
+/// `EXECUTION_HEAD_*` events.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HeadConfig {
+    pub enabled: bool,
 }
 
 impl Default for ExecutionConfig {
@@ -106,6 +115,7 @@ impl Default for ExecutionConfig {
             circuit_breaker_failure_threshold: 5,
             circuit_breaker_reset_timeout: 30,
             state_size: StateSizeConfig::default(),
+            head: HeadConfig::default(),
         }
     }
 }

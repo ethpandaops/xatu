@@ -34,20 +34,23 @@ ethereum_ssz.workspace = true
 axum.workspace = true
 bls.workspace = true
 alloy-consensus = { workspace = true, features = ["serde"] }
-alloy-eips.workspace = true
+alloy-eips = { workspace = true, features = ["k256"] }
 alloy-primitives.workspace = true
 alloy-rpc-client.workspace = true
 alloy-transport-http.workspace = true
 alloy-transport.workspace = true
 alloy-pubsub.workspace = true
 alloy-json-rpc.workspace = true
+alloy-rpc-types-eth.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
 rand.workspace = true
 memchr.workspace = true
 moka = { workspace = true, features = ["sync"] }
 parking_lot.workspace = true
+prost.workspace = true
 
 [dev-dependencies]
+flate2.workspace = true
 xatu-testutil.workspace = true
 async-trait.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

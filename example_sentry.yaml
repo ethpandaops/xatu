@@ -52,6 +52,10 @@ execution:
   circuitBreakerFailureThreshold: 5
   # Time to wait before transitioning from open to half-open (in seconds)
   circuitBreakerResetTimeout: 30
+  # Collect execution blocks at chain head by hash and send them as EXECUTION_HEAD_* events.
+  # Send them through their own output (see the commented xatu-head output below).
+  head:
+    enabled: false
 
 forkChoice:
   enabled: false
@@ -135,6 +139,18 @@ outputs:
     maxQueueSize: 51200
     batchTimeout: 5s
     exportTimeout: 30s
+# - name: xatu-head
+#   type: xatu
+#   filter:
+#     eventNames:
+#     - EXECUTION_HEAD_BLOCK
+#     - EXECUTION_HEAD_TRANSACTION
+#     - EXECUTION_HEAD_RECEIPTS
+#     - EXECUTION_HEAD_LOGS
+#   config:
+#     address: localhost:8080
+#     tls: false
+#     maxExportBatchSize: 16
 - name: kafka-sink
   type: kafka
   config:

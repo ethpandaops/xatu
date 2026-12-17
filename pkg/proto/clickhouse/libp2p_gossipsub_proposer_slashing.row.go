@@ -29,6 +29,7 @@ type Libp2PGossipsubProposerSlashingRow struct {
 	TopicForkDigestValue string `ch:"topic_fork_digest_value" json:"topic_fork_digest_value"`
 	TopicName string `ch:"topic_name" json:"topic_name"`
 	TopicEncoding string `ch:"topic_encoding" json:"topic_encoding"`
+	Outcome string `ch:"outcome" json:"outcome"`
 	SignedHeader_1MessageSlot uint32 `ch:"signed_header_1_message_slot" json:"signed_header_1_message_slot"`
 	SignedHeader_1MessageProposerIndex uint32 `ch:"signed_header_1_message_proposer_index" json:"signed_header_1_message_proposer_index"`
 	SignedHeader_1MessageBodyRoot *string `ch:"signed_header_1_message_body_root" json:"signed_header_1_message_body_root"`
@@ -80,6 +81,7 @@ func (r *Libp2PGossipsubProposerSlashingRow) ToProto() *Libp2PGossipsubProposerS
 	p.TopicForkDigestValue = r.TopicForkDigestValue
 	p.TopicName = r.TopicName
 	p.TopicEncoding = r.TopicEncoding
+	p.Outcome = r.Outcome
 	p.SignedHeader_1MessageSlot = r.SignedHeader_1MessageSlot
 	p.SignedHeader_1MessageProposerIndex = r.SignedHeader_1MessageProposerIndex
 	if r.SignedHeader_1MessageBodyRoot != nil {

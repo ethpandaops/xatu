@@ -399,6 +399,7 @@ cases:
             topic: /eth2/6a95a1a9/attester_slashing/ssz_snappy
             message_size: 1460
             message_id: "0x0a0b"
+            outcome: IGNORE
       libp2p_trace_gossipsub_attester_slashing:
         attestation_1:
           attesting_indices: ["101", "202"]
@@ -433,6 +434,7 @@ cases:
           topic_fork_digest_value: 6a95a1a9
           topic_name: attester_slashing
           topic_encoding: ssz_snappy
+          outcome: IGNORE
           attestation_1_attesting_indices: [101, 202]
           attestation_1_signature: "0xa1"
           attestation_1_data_beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000a"
@@ -459,6 +461,7 @@ cases:
           - wallclock_slot_start_date_time: "2024-01-15 12:00:00"
             event_date_time: "2024-01-15 12:00:03.125"
             topic_name: attester_slashing
+            outcome: IGNORE
             attestation_1_attesting_indices: "[101,202]"
             attestation_2_attesting_indices: "[202]"
             attestation_2_data_beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000b"

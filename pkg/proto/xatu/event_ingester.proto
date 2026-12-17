@@ -1593,6 +1593,8 @@ message ClientMeta {
     google.protobuf.StringValue topic = 4;
     google.protobuf.UInt32Value message_size = 5 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 6 [ json_name = "message_id" ];
+    // Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+    google.protobuf.StringValue outcome = 7 [ json_name = "outcome" ];
   }
 
   message AdditionalLibP2PTraceGossipSubProposerSlashingData {
@@ -1602,6 +1604,8 @@ message ClientMeta {
     google.protobuf.StringValue topic = 4;
     google.protobuf.UInt32Value message_size = 5 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 6 [ json_name = "message_id" ];
+    // Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+    google.protobuf.StringValue outcome = 7 [ json_name = "outcome" ];
   }
 
   message AdditionalLibP2PTraceGossipSubVoluntaryExitData {
@@ -1611,6 +1615,8 @@ message ClientMeta {
     google.protobuf.StringValue topic = 4;
     google.protobuf.UInt32Value message_size = 5 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 6 [ json_name = "message_id" ];
+    // Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+    google.protobuf.StringValue outcome = 7 [ json_name = "outcome" ];
   }
 
   message AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData {
@@ -1620,6 +1626,8 @@ message ClientMeta {
     google.protobuf.StringValue topic = 4;
     google.protobuf.UInt32Value message_size = 5 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 6 [ json_name = "message_id" ];
+    // Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+    google.protobuf.StringValue outcome = 7 [ json_name = "outcome" ];
   }
 
   // AdditionalBlockprintBlockClassificationData was removed — blockprint is deprecated.

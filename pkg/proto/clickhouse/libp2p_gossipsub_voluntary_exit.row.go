@@ -29,6 +29,7 @@ type Libp2PGossipsubVoluntaryExitRow struct {
 	TopicForkDigestValue string `ch:"topic_fork_digest_value" json:"topic_fork_digest_value"`
 	TopicName string `ch:"topic_name" json:"topic_name"`
 	TopicEncoding string `ch:"topic_encoding" json:"topic_encoding"`
+	Outcome string `ch:"outcome" json:"outcome"`
 	VoluntaryExitMessageEpoch uint32 `ch:"voluntary_exit_message_epoch" json:"voluntary_exit_message_epoch"`
 	VoluntaryExitMessageValidatorIndex uint32 `ch:"voluntary_exit_message_validator_index" json:"voluntary_exit_message_validator_index"`
 	VoluntaryExitSignature string `ch:"voluntary_exit_signature" json:"voluntary_exit_signature"`
@@ -71,6 +72,7 @@ func (r *Libp2PGossipsubVoluntaryExitRow) ToProto() *Libp2PGossipsubVoluntaryExi
 	p.TopicForkDigestValue = r.TopicForkDigestValue
 	p.TopicName = r.TopicName
 	p.TopicEncoding = r.TopicEncoding
+	p.Outcome = r.Outcome
 	p.VoluntaryExitMessageEpoch = r.VoluntaryExitMessageEpoch
 	p.VoluntaryExitMessageValidatorIndex = r.VoluntaryExitMessageValidatorIndex
 	p.VoluntaryExitSignature = r.VoluntaryExitSignature

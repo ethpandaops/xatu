@@ -19053,6 +19053,8 @@ type ClientMeta_AdditionalLibP2PTraceGossipSubAttesterSlashingData struct {
 	Topic          *wrapperspb.StringValue    `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
 	MessageSize    *wrapperspb.UInt32Value    `protobuf:"bytes,5,opt,name=message_size,proto3" json:"message_size,omitempty"`
 	MessageId      *wrapperspb.StringValue    `protobuf:"bytes,6,opt,name=message_id,proto3" json:"message_id,omitempty"`
+	// Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+	Outcome *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 }
 
 func (x *ClientMeta_AdditionalLibP2PTraceGossipSubAttesterSlashingData) Reset() {
@@ -19129,6 +19131,13 @@ func (x *ClientMeta_AdditionalLibP2PTraceGossipSubAttesterSlashingData) GetMessa
 	return nil
 }
 
+func (x *ClientMeta_AdditionalLibP2PTraceGossipSubAttesterSlashingData) GetOutcome() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
 type ClientMeta_AdditionalLibP2PTraceGossipSubProposerSlashingData struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -19140,6 +19149,8 @@ type ClientMeta_AdditionalLibP2PTraceGossipSubProposerSlashingData struct {
 	Topic          *wrapperspb.StringValue    `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
 	MessageSize    *wrapperspb.UInt32Value    `protobuf:"bytes,5,opt,name=message_size,proto3" json:"message_size,omitempty"`
 	MessageId      *wrapperspb.StringValue    `protobuf:"bytes,6,opt,name=message_id,proto3" json:"message_id,omitempty"`
+	// Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+	Outcome *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 }
 
 func (x *ClientMeta_AdditionalLibP2PTraceGossipSubProposerSlashingData) Reset() {
@@ -19216,6 +19227,13 @@ func (x *ClientMeta_AdditionalLibP2PTraceGossipSubProposerSlashingData) GetMessa
 	return nil
 }
 
+func (x *ClientMeta_AdditionalLibP2PTraceGossipSubProposerSlashingData) GetOutcome() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
 type ClientMeta_AdditionalLibP2PTraceGossipSubVoluntaryExitData struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -19227,6 +19245,8 @@ type ClientMeta_AdditionalLibP2PTraceGossipSubVoluntaryExitData struct {
 	Topic          *wrapperspb.StringValue    `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
 	MessageSize    *wrapperspb.UInt32Value    `protobuf:"bytes,5,opt,name=message_size,proto3" json:"message_size,omitempty"`
 	MessageId      *wrapperspb.StringValue    `protobuf:"bytes,6,opt,name=message_id,proto3" json:"message_id,omitempty"`
+	// Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+	Outcome *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 }
 
 func (x *ClientMeta_AdditionalLibP2PTraceGossipSubVoluntaryExitData) Reset() {
@@ -19303,6 +19323,13 @@ func (x *ClientMeta_AdditionalLibP2PTraceGossipSubVoluntaryExitData) GetMessageI
 	return nil
 }
 
+func (x *ClientMeta_AdditionalLibP2PTraceGossipSubVoluntaryExitData) GetOutcome() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
 type ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -19314,6 +19341,8 @@ type ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData struct {
 	Topic          *wrapperspb.StringValue    `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
 	MessageSize    *wrapperspb.UInt32Value    `protobuf:"bytes,5,opt,name=message_size,proto3" json:"message_size,omitempty"`
 	MessageId      *wrapperspb.StringValue    `protobuf:"bytes,6,opt,name=message_id,proto3" json:"message_id,omitempty"`
+	// Outcome is the gossip validation outcome the client reached: ACCEPT, IGNORE or REJECT.
+	Outcome *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 }
 
 func (x *ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData) Reset() {
@@ -19386,6 +19415,13 @@ func (x *ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData) GetM
 func (x *ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData) GetMessageId() *wrapperspb.StringValue {
 	if x != nil {
 		return x.MessageId
+	}
+	return nil
+}
+
+func (x *ClientMeta_AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData) GetOutcome() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Outcome
 	}
 	return nil
 }
@@ -25134,7 +25170,7 @@ var file_pkg_proto_xatu_event_ingester_proto_rawDesc = []byte{
 	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
 	0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x15, 0x72, 0x65, 0x74, 0x75, 0x72,
 	0x6e, 0x65, 0x64, 0x5f, 0x62, 0x6c, 0x6f, 0x62, 0x5f, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x65, 0x73,
-	0x22, 0xa9, 0x91, 0x03, 0x0a, 0x0a, 0x43, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61,
+	0x22, 0x89, 0x93, 0x03, 0x0a, 0x0a, 0x43, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61,
 	0x12, 0x12, 0x0a, 0x04, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04,
 	0x6e, 0x61, 0x6d, 0x65, 0x12, 0x18, 0x0a, 0x07, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x18,
 	0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x12, 0x0e,
@@ -27400,7 +27436,7 @@ var file_pkg_proto_xatu_event_ingester_proto_rawDesc = []byte{
 	0x0a, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x09, 0x20, 0x01,
 	0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
 	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65,
-	0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x1a, 0x94, 0x03, 0x0a,
+	0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x1a, 0xcc, 0x03, 0x0a,
 	0x32, 0x41, 0x64, 0x64, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x61, 0x6c, 0x4c, 0x69, 0x62, 0x50, 0x32,
 	0x50, 0x54, 0x72, 0x61, 0x63, 0x65, 0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x53, 0x75, 0x62, 0x41,
 	0x74, 0x74, 0x65, 0x73, 0x74, 0x65, 0x72, 0x53, 0x6c, 0x61, 0x73, 0x68, 0x69, 0x6e, 0x67, 0x44,
@@ -27426,32 +27462,39 @@ var file_pkg_proto_xatu_event_ingester_proto_rawDesc = []byte{
 	0x5f, 0x69, 0x64, 0x18, 0x06, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67,
 	0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69,
 	0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65,
-	0x5f, 0x69, 0x64, 0x1a, 0x94, 0x03, 0x0a, 0x32, 0x41, 0x64, 0x64, 0x69, 0x74, 0x69, 0x6f, 0x6e,
-	0x61, 0x6c, 0x4c, 0x69, 0x62, 0x50, 0x32, 0x50, 0x54, 0x72, 0x61, 0x63, 0x65, 0x47, 0x6f, 0x73,
-	0x73, 0x69, 0x70, 0x53, 0x75, 0x62, 0x50, 0x72, 0x6f, 0x70, 0x6f, 0x73, 0x65, 0x72, 0x53, 0x6c,
-	0x61, 0x73, 0x68, 0x69, 0x6e, 0x67, 0x44, 0x61, 0x74, 0x61, 0x12, 0x37, 0x0a, 0x0f, 0x77, 0x61,
-	0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70, 0x6f, 0x63, 0x68, 0x18, 0x01, 0x20,
-	0x01, 0x28, 0x0b, 0x32, 0x0d, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x45, 0x70, 0x6f, 0x63, 0x68,
-	0x56, 0x32, 0x52, 0x0f, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70,
-	0x6f, 0x63, 0x68, 0x12, 0x34, 0x0a, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b,
-	0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x0c, 0x2e, 0x78, 0x61,
-	0x74, 0x75, 0x2e, 0x53, 0x6c, 0x6f, 0x74, 0x56, 0x32, 0x52, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63,
-	0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x12, 0x3b, 0x0a, 0x08, 0x6d, 0x65, 0x74,
-	0x61, 0x64, 0x61, 0x74, 0x61, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1f, 0x2e, 0x78, 0x61,
-	0x74, 0x75, 0x2e, 0x6c, 0x69, 0x62, 0x70, 0x32, 0x70, 0x2e, 0x54, 0x72, 0x61, 0x63, 0x65, 0x45,
-	0x76, 0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x52, 0x08, 0x6d, 0x65,
-	0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x12, 0x32, 0x0a, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x18,
-	0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70,
-	0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61,
-	0x6c, 0x75, 0x65, 0x52, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x12, 0x40, 0x0a, 0x0c, 0x6d, 0x65,
-	0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b,
-	0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62,
-	0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0c,
-	0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x12, 0x3c, 0x0a, 0x0a,
-	0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x06, 0x20, 0x01, 0x28, 0x0b,
-	0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62,
-	0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a,
-	0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x1a, 0x91, 0x03, 0x0a, 0x2f, 0x41,
+	0x5f, 0x69, 0x64, 0x12, 0x36, 0x0a, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x18, 0x07,
+	0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c,
+	0x75, 0x65, 0x52, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x1a, 0xcc, 0x03, 0x0a, 0x32,
+	0x41, 0x64, 0x64, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x61, 0x6c, 0x4c, 0x69, 0x62, 0x50, 0x32, 0x50,
+	0x54, 0x72, 0x61, 0x63, 0x65, 0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x53, 0x75, 0x62, 0x50, 0x72,
+	0x6f, 0x70, 0x6f, 0x73, 0x65, 0x72, 0x53, 0x6c, 0x61, 0x73, 0x68, 0x69, 0x6e, 0x67, 0x44, 0x61,
+	0x74, 0x61, 0x12, 0x37, 0x0a, 0x0f, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f,
+	0x65, 0x70, 0x6f, 0x63, 0x68, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x0d, 0x2e, 0x78, 0x61,
+	0x74, 0x75, 0x2e, 0x45, 0x70, 0x6f, 0x63, 0x68, 0x56, 0x32, 0x52, 0x0f, 0x77, 0x61, 0x6c, 0x6c,
+	0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70, 0x6f, 0x63, 0x68, 0x12, 0x34, 0x0a, 0x0e, 0x77,
+	0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x18, 0x02, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x0c, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x53, 0x6c, 0x6f, 0x74, 0x56,
+	0x32, 0x52, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f,
+	0x74, 0x12, 0x3b, 0x0a, 0x08, 0x6d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x18, 0x03, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x1f, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x6c, 0x69, 0x62, 0x70, 0x32,
+	0x70, 0x2e, 0x54, 0x72, 0x61, 0x63, 0x65, 0x45, 0x76, 0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61,
+	0x64, 0x61, 0x74, 0x61, 0x52, 0x08, 0x6d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x12, 0x32,
+	0x0a, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e,
+	0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e,
+	0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x05, 0x74, 0x6f, 0x70,
+	0x69, 0x63, 0x12, 0x40, 0x0a, 0x0c, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69,
+	0x7a, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c,
+	0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33,
+	0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0c, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f,
+	0x73, 0x69, 0x7a, 0x65, 0x12, 0x3c, 0x0a, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f,
+	0x69, 0x64, 0x18, 0x06, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c,
+	0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e,
+	0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f,
+	0x69, 0x64, 0x12, 0x36, 0x0a, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x18, 0x07, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f,
+	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75,
+	0x65, 0x52, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x1a, 0xc9, 0x03, 0x0a, 0x2f, 0x41,
 	0x64, 0x64, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x61, 0x6c, 0x4c, 0x69, 0x62, 0x50, 0x32, 0x50, 0x54,
 	0x72, 0x61, 0x63, 0x65, 0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x53, 0x75, 0x62, 0x56, 0x6f, 0x6c,
 	0x75, 0x6e, 0x74, 0x61, 0x72, 0x79, 0x45, 0x78, 0x69, 0x74, 0x44, 0x61, 0x74, 0x61, 0x12, 0x37,
@@ -27476,33 +27519,40 @@ var file_pkg_proto_xatu_event_ingester_proto_rawDesc = []byte{
 	0x12, 0x3c, 0x0a, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x06,
 	0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72,
 	0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c,
-	0x75, 0x65, 0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x1a, 0x98,
-	0x03, 0x0a, 0x36, 0x41, 0x64, 0x64, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x61, 0x6c, 0x4c, 0x69, 0x62,
-	0x50, 0x32, 0x50, 0x54, 0x72, 0x61, 0x63, 0x65, 0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x53, 0x75,
-	0x62, 0x42, 0x4c, 0x53, 0x54, 0x6f, 0x45, 0x78, 0x65, 0x63, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x43,
-	0x68, 0x61, 0x6e, 0x67, 0x65, 0x44, 0x61, 0x74, 0x61, 0x12, 0x37, 0x0a, 0x0f, 0x77, 0x61, 0x6c,
-	0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70, 0x6f, 0x63, 0x68, 0x18, 0x01, 0x20, 0x01,
-	0x28, 0x0b, 0x32, 0x0d, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x45, 0x70, 0x6f, 0x63, 0x68, 0x56,
-	0x32, 0x52, 0x0f, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70, 0x6f,
-	0x63, 0x68, 0x12, 0x34, 0x0a, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f,
-	0x73, 0x6c, 0x6f, 0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x0c, 0x2e, 0x78, 0x61, 0x74,
-	0x75, 0x2e, 0x53, 0x6c, 0x6f, 0x74, 0x56, 0x32, 0x52, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c,
-	0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x12, 0x3b, 0x0a, 0x08, 0x6d, 0x65, 0x74, 0x61,
-	0x64, 0x61, 0x74, 0x61, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1f, 0x2e, 0x78, 0x61, 0x74,
-	0x75, 0x2e, 0x6c, 0x69, 0x62, 0x70, 0x32, 0x70, 0x2e, 0x54, 0x72, 0x61, 0x63, 0x65, 0x45, 0x76,
-	0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x52, 0x08, 0x6d, 0x65, 0x74,
-	0x61, 0x64, 0x61, 0x74, 0x61, 0x12, 0x32, 0x0a, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x18, 0x04,
-	0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72,
-	0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c,
-	0x75, 0x65, 0x52, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x12, 0x40, 0x0a, 0x0c, 0x6d, 0x65, 0x73,
-	0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x75, 0x65, 0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x12, 0x36,
+	0x0a, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x18, 0x07, 0x20, 0x01, 0x28, 0x0b, 0x32,
 	0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
-	0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0c, 0x6d,
-	0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x12, 0x3c, 0x0a, 0x0a, 0x6d,
-	0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x06, 0x20, 0x01, 0x28, 0x0b, 0x32,
-	0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
-	0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a, 0x6d,
-	0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x1a, 0x8b, 0x02, 0x0a, 0x17, 0x41, 0x74,
+	0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x07, 0x6f,
+	0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x1a, 0xd0, 0x03, 0x0a, 0x36, 0x41, 0x64, 0x64, 0x69, 0x74,
+	0x69, 0x6f, 0x6e, 0x61, 0x6c, 0x4c, 0x69, 0x62, 0x50, 0x32, 0x50, 0x54, 0x72, 0x61, 0x63, 0x65,
+	0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x53, 0x75, 0x62, 0x42, 0x4c, 0x53, 0x54, 0x6f, 0x45, 0x78,
+	0x65, 0x63, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x43, 0x68, 0x61, 0x6e, 0x67, 0x65, 0x44, 0x61, 0x74,
+	0x61, 0x12, 0x37, 0x0a, 0x0f, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65,
+	0x70, 0x6f, 0x63, 0x68, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x0d, 0x2e, 0x78, 0x61, 0x74,
+	0x75, 0x2e, 0x45, 0x70, 0x6f, 0x63, 0x68, 0x56, 0x32, 0x52, 0x0f, 0x77, 0x61, 0x6c, 0x6c, 0x63,
+	0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x65, 0x70, 0x6f, 0x63, 0x68, 0x12, 0x34, 0x0a, 0x0e, 0x77, 0x61,
+	0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x18, 0x02, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x0c, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x53, 0x6c, 0x6f, 0x74, 0x56, 0x32,
+	0x52, 0x0e, 0x77, 0x61, 0x6c, 0x6c, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x73, 0x6c, 0x6f, 0x74,
+	0x12, 0x3b, 0x0a, 0x08, 0x6d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x18, 0x03, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1f, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x6c, 0x69, 0x62, 0x70, 0x32, 0x70,
+	0x2e, 0x54, 0x72, 0x61, 0x63, 0x65, 0x45, 0x76, 0x65, 0x6e, 0x74, 0x4d, 0x65, 0x74, 0x61, 0x64,
+	0x61, 0x74, 0x61, 0x52, 0x08, 0x6d, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x12, 0x32, 0x0a,
+	0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67,
+	0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53,
+	0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x05, 0x74, 0x6f, 0x70, 0x69,
+	0x63, 0x12, 0x40, 0x0a, 0x0c, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a,
+	0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65,
+	0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32,
+	0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0c, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x73,
+	0x69, 0x7a, 0x65, 0x12, 0x3c, 0x0a, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69,
+	0x64, 0x18, 0x06, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65,
+	0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67,
+	0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69,
+	0x64, 0x12, 0x36, 0x0a, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x18, 0x07, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
+	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65,
+	0x52, 0x07, 0x6f, 0x75, 0x74, 0x63, 0x6f, 0x6d, 0x65, 0x1a, 0x8b, 0x02, 0x0a, 0x17, 0x41, 0x74,
 	0x74, 0x65, 0x73, 0x74, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x44, 0x61, 0x74, 0x61, 0x53, 0x6e, 0x61,
 	0x70, 0x73, 0x68, 0x6f, 0x74, 0x12, 0x66, 0x0a, 0x1f, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
 	0x65, 0x64, 0x5f, 0x61, 0x74, 0x5f, 0x73, 0x6c, 0x6f, 0x74, 0x5f, 0x73, 0x74, 0x61, 0x72, 0x74,
@@ -32669,250 +32719,254 @@ var file_pkg_proto_xatu_event_ingester_proto_depIdxs = []int32{
 	282,  // 759: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAttesterSlashingData.topic:type_name -> google.protobuf.StringValue
 	278,  // 760: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAttesterSlashingData.message_size:type_name -> google.protobuf.UInt32Value
 	282,  // 761: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAttesterSlashingData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 762: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 763: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 764: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 765: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.topic:type_name -> google.protobuf.StringValue
-	278,  // 766: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 767: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 768: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 769: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 770: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 771: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.topic:type_name -> google.protobuf.StringValue
-	278,  // 772: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 773: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 774: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 775: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 776: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 777: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.topic:type_name -> google.protobuf.StringValue
-	278,  // 778: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 779: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.message_id:type_name -> google.protobuf.StringValue
-	268,  // 780: xatu.ClientMeta.AttestationDataSnapshot.requested_at_slot_start_diff_ms:type_name -> google.protobuf.UInt64Value
-	268,  // 781: xatu.ClientMeta.AttestationDataSnapshot.request_duration_ms:type_name -> google.protobuf.UInt64Value
-	269,  // 782: xatu.ClientMeta.AttestationDataSnapshot.timestamp:type_name -> google.protobuf.Timestamp
-	104,  // 783: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
-	106,  // 784: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
-	5,    // 785: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.epoch:type_name -> xatu.EpochV2
-	7,    // 786: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.slot:type_name -> xatu.SlotV2
-	186,  // 787: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.Snapshot:type_name -> xatu.ClientMeta.AttestationDataSnapshot
-	5,    // 788: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.epoch:type_name -> xatu.EpochV2
-	7,    // 789: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.slot:type_name -> xatu.SlotV2
-	10,   // 790: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.propagation:type_name -> xatu.PropagationV2
-	5,    // 791: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.epoch:type_name -> xatu.EpochV2
-	7,    // 792: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.slot:type_name -> xatu.SlotV2
-	10,   // 793: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.propagation:type_name -> xatu.PropagationV2
-	5,    // 794: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.epoch:type_name -> xatu.EpochV2
-	7,    // 795: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.slot:type_name -> xatu.SlotV2
-	268,  // 796: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.data_size:type_name -> google.protobuf.UInt64Value
-	268,  // 797: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.data_empty_size:type_name -> google.protobuf.UInt64Value
-	104,  // 798: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
-	106,  // 799: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
-	7,    // 800: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.slot:type_name -> xatu.SlotV2
-	5,    // 801: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.epoch:type_name -> xatu.EpochV2
-	10,   // 802: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.propagation:type_name -> xatu.PropagationV2
-	12,   // 803: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.attesting_validator:type_name -> xatu.AttestingValidatorV2
-	378,  // 804: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.peer:type_name -> xatu.libp2p.Peer
-	278,  // 805: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.subnet:type_name -> google.protobuf.UInt32Value
-	279,  // 806: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.validated:type_name -> google.protobuf.BoolValue
-	5,    // 807: xatu.ClientMeta.AdditionalEthV1ProposerDutyData.epoch:type_name -> xatu.EpochV2
-	7,    // 808: xatu.ClientMeta.AdditionalEthV1ProposerDutyData.slot:type_name -> xatu.SlotV2
-	32,   // 809: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.block:type_name -> xatu.BlockIdentifier
-	268,  // 810: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.position_in_block:type_name -> google.protobuf.UInt64Value
-	5,    // 811: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.epoch:type_name -> xatu.EpochV2
-	7,    // 812: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.slot:type_name -> xatu.SlotV2
-	104,  // 813: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
-	106,  // 814: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
-	377,  // 815: xatu.ClientMeta.AdditionalLibP2PTraceAddPeerData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 816: xatu.ClientMeta.AdditionalLibP2PTraceRemovePeerData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 817: xatu.ClientMeta.AdditionalLibP2PTraceRecvRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 818: xatu.ClientMeta.AdditionalLibP2PTraceSendRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 819: xatu.ClientMeta.AdditionalLibP2PTraceDropRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 820: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIHaveData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 821: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIWantData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 822: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIDontWantData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 823: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlGraftData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 824: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlPruneData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 825: xatu.ClientMeta.AdditionalLibP2PTraceJoinData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 826: xatu.ClientMeta.AdditionalLibP2PTraceLeaveData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 827: xatu.ClientMeta.AdditionalLibP2PTraceGraftData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 828: xatu.ClientMeta.AdditionalLibP2PTracePruneData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 829: xatu.ClientMeta.AdditionalLibP2PTraceDuplicateMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 830: xatu.ClientMeta.AdditionalLibP2PTraceDeliverMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 831: xatu.ClientMeta.AdditionalLibP2PTracePublishMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 832: xatu.ClientMeta.AdditionalLibP2PTraceRejectMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 833: xatu.ClientMeta.AdditionalLibP2PTraceConnectedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 834: xatu.ClientMeta.AdditionalLibP2PTraceDisconnectedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 835: xatu.ClientMeta.AdditionalLibP2PTraceSyntheticHeartbeatData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 836: xatu.ClientMeta.AdditionalLibP2PTraceHandleMetadataData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 837: xatu.ClientMeta.AdditionalLibP2PTraceHandleStatusData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 838: xatu.ClientMeta.AdditionalLibP2PTraceIdentifyData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 839: xatu.ClientMeta.AdditionalLibP2PTraceGoodbyeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 840: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	5,    // 841: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.epoch:type_name -> xatu.EpochV2
-	7,    // 842: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.slot:type_name -> xatu.SlotV2
-	5,    // 843: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 844: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 845: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaSubscriptionData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	377,  // 846: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	5,    // 847: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.epoch:type_name -> xatu.EpochV2
-	7,    // 848: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.slot:type_name -> xatu.SlotV2
-	5,    // 849: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 850: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 851: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.propagation:type_name -> xatu.PropagationV2
-	377,  // 852: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 853: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.topic:type_name -> google.protobuf.StringValue
-	278,  // 854: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 855: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_id:type_name -> google.protobuf.StringValue
-	278,  // 856: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_compressed:type_name -> google.protobuf.UInt32Value
-	278,  // 857: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_uncompressed:type_name -> google.protobuf.UInt32Value
-	282,  // 858: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_source:type_name -> google.protobuf.StringValue
-	5,    // 859: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData.epoch:type_name -> xatu.EpochV2
-	5,    // 860: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationTargetData.epoch:type_name -> xatu.EpochV2
-	223,  // 861: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.source:type_name -> xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData
-	224,  // 862: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.target:type_name -> xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationTargetData
-	7,    // 863: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.slot:type_name -> xatu.SlotV2
-	5,    // 864: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.epoch:type_name -> xatu.EpochV2
-	10,   // 865: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.propagation:type_name -> xatu.PropagationV2
-	12,   // 866: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.attesting_validator:type_name -> xatu.AttestingValidatorV2
-	5,    // 867: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 868: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 869: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 870: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.topic:type_name -> google.protobuf.StringValue
-	278,  // 871: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 872: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 873: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.epoch:type_name -> xatu.EpochV2
-	7,    // 874: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.slot:type_name -> xatu.SlotV2
-	5,    // 875: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 876: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 877: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.propagation:type_name -> xatu.PropagationV2
-	268,  // 878: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.aggregator_index:type_name -> google.protobuf.UInt64Value
-	377,  // 879: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 880: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.topic:type_name -> google.protobuf.StringValue
-	278,  // 881: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 882: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_id:type_name -> google.protobuf.StringValue
-	278,  // 883: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_compressed:type_name -> google.protobuf.UInt32Value
-	278,  // 884: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_uncompressed:type_name -> google.protobuf.UInt32Value
-	282,  // 885: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_source:type_name -> google.protobuf.StringValue
-	5,    // 886: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.epoch:type_name -> xatu.EpochV2
-	7,    // 887: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.slot:type_name -> xatu.SlotV2
-	5,    // 888: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 889: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 890: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.propagation:type_name -> xatu.PropagationV2
-	377,  // 891: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 892: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.topic:type_name -> google.protobuf.StringValue
-	278,  // 893: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 894: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 895: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.epoch:type_name -> xatu.EpochV2
-	7,    // 896: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.slot:type_name -> xatu.SlotV2
-	5,    // 897: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 898: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 899: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.propagation:type_name -> xatu.PropagationV2
-	377,  // 900: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 901: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.topic:type_name -> google.protobuf.StringValue
-	278,  // 902: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 903: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 904: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 905: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 906: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 907: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.topic:type_name -> google.protobuf.StringValue
-	278,  // 908: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.message_size:type_name -> google.protobuf.UInt32Value
-	282,  // 909: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.message_id:type_name -> google.protobuf.StringValue
-	5,    // 910: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.epoch:type_name -> xatu.EpochV2
-	7,    // 911: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.slot:type_name -> xatu.SlotV2
-	5,    // 912: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 913: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 914: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.propagation:type_name -> xatu.PropagationV2
-	377,  // 915: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 916: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.topic:type_name -> google.protobuf.StringValue
-	278,  // 917: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.message_size:type_name -> google.protobuf.UInt32Value
-	5,    // 918: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.epoch:type_name -> xatu.EpochV2
-	7,    // 919: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.slot:type_name -> xatu.SlotV2
-	5,    // 920: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 921: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.wallclock_slot:type_name -> xatu.SlotV2
-	10,   // 922: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.propagation:type_name -> xatu.PropagationV2
-	377,  // 923: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 924: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.topic:type_name -> google.protobuf.StringValue
-	5,    // 925: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.epoch:type_name -> xatu.EpochV2
-	7,    // 926: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.slot:type_name -> xatu.SlotV2
-	5,    // 927: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.wallclock_epoch:type_name -> xatu.EpochV2
-	7,    // 928: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.wallclock_slot:type_name -> xatu.SlotV2
-	377,  // 929: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
-	282,  // 930: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.topic:type_name -> google.protobuf.StringValue
-	5,    // 931: xatu.ClientMeta.AdditionalEthV1ValidatorsData.epoch:type_name -> xatu.EpochV2
-	379,  // 932: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.relay:type_name -> xatu.mevrelay.Relay
-	7,    // 933: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.slot:type_name -> xatu.SlotV2
-	7,    // 934: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.wallclock_slot:type_name -> xatu.SlotV2
-	5,    // 935: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.epoch:type_name -> xatu.EpochV2
-	5,    // 936: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.wallclock_epoch:type_name -> xatu.EpochV2
-	268,  // 937: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.requested_at_slot_time:type_name -> google.protobuf.UInt64Value
-	268,  // 938: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.response_at_slot_time:type_name -> google.protobuf.UInt64Value
-	379,  // 939: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.relay:type_name -> xatu.mevrelay.Relay
-	7,    // 940: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.slot:type_name -> xatu.SlotV2
-	7,    // 941: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.wallclock_slot:type_name -> xatu.SlotV2
-	5,    // 942: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.epoch:type_name -> xatu.EpochV2
-	5,    // 943: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.wallclock_epoch:type_name -> xatu.EpochV2
-	268,  // 944: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.requested_at_slot_time:type_name -> google.protobuf.UInt64Value
-	268,  // 945: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.response_at_slot_time:type_name -> google.protobuf.UInt64Value
-	5,    // 946: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.epoch:type_name -> xatu.EpochV2
-	7,    // 947: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.slot:type_name -> xatu.SlotV2
-	268,  // 948: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_count:type_name -> google.protobuf.UInt64Value
-	268,  // 949: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_total_bytes:type_name -> google.protobuf.UInt64Value
-	268,  // 950: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_total_bytes_compressed:type_name -> google.protobuf.UInt64Value
-	268,  // 951: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.total_bytes:type_name -> google.protobuf.UInt64Value
-	268,  // 952: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.total_bytes_compressed:type_name -> google.protobuf.UInt64Value
-	268,  // 953: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.request_duration_ms:type_name -> google.protobuf.UInt64Value
-	269,  // 954: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.requested_at:type_name -> google.protobuf.Timestamp
-	379,  // 955: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.relay:type_name -> xatu.mevrelay.Relay
-	7,    // 956: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.slot:type_name -> xatu.SlotV2
-	7,    // 957: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.wallclock_slot:type_name -> xatu.SlotV2
-	5,    // 958: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.epoch:type_name -> xatu.EpochV2
-	5,    // 959: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.wallclock_epoch:type_name -> xatu.EpochV2
-	268,  // 960: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.validator_index:type_name -> google.protobuf.UInt64Value
-	5,    // 961: xatu.ClientMeta.AdditionalNodeRecordConsensusData.finalized_epoch:type_name -> xatu.EpochV2
-	7,    // 962: xatu.ClientMeta.AdditionalNodeRecordConsensusData.head_slot:type_name -> xatu.SlotV2
-	5,    // 963: xatu.ClientMeta.AdditionalNodeRecordConsensusData.head_epoch:type_name -> xatu.EpochV2
-	5,    // 964: xatu.ClientMeta.AdditionalConsensusEngineAPINewPayloadData.epoch:type_name -> xatu.EpochV2
-	7,    // 965: xatu.ClientMeta.AdditionalConsensusEngineAPINewPayloadData.slot:type_name -> xatu.SlotV2
-	5,    // 966: xatu.ClientMeta.AdditionalConsensusEngineAPIGetBlobsData.epoch:type_name -> xatu.EpochV2
-	7,    // 967: xatu.ClientMeta.AdditionalConsensusEngineAPIGetBlobsData.slot:type_name -> xatu.SlotV2
-	5,    // 968: xatu.ClientMeta.AdditionalEthV1BeaconBlobData.epoch:type_name -> xatu.EpochV2
-	7,    // 969: xatu.ClientMeta.AdditionalEthV1BeaconBlobData.slot:type_name -> xatu.SlotV2
-	8,    // 970: xatu.ClientMeta.Ethereum.Execution.fork_id:type_name -> xatu.ForkID
-	269,  // 971: xatu.ServerMeta.Event.received_date_time:type_name -> google.protobuf.Timestamp
-	246,  // 972: xatu.ServerMeta.Client.geo:type_name -> xatu.ServerMeta.Geo
-	246,  // 973: xatu.ServerMeta.Peer.geo:type_name -> xatu.ServerMeta.Geo
-	248,  // 974: xatu.ServerMeta.AdditionalBeaconP2PAttestationData.peer:type_name -> xatu.ServerMeta.Peer
-	248,  // 975: xatu.ServerMeta.AdditionalLibp2PTraceConnectedData.peer:type_name -> xatu.ServerMeta.Peer
-	248,  // 976: xatu.ServerMeta.AdditionalLibp2PTraceDisconnectedData.peer:type_name -> xatu.ServerMeta.Peer
-	248,  // 977: xatu.ServerMeta.AdditionalLibP2PTraceSyntheticHeartbeatData.peer:type_name -> xatu.ServerMeta.Peer
-	248,  // 978: xatu.ServerMeta.AdditionalLibp2PTraceIdentifyData.peer:type_name -> xatu.ServerMeta.Peer
-	246,  // 979: xatu.ServerMeta.AdditionalNodeRecordConsensusData.geo:type_name -> xatu.ServerMeta.Geo
-	246,  // 980: xatu.ServerMeta.AdditionalNodeRecordExecutionData.geo:type_name -> xatu.ServerMeta.Geo
-	268,  // 981: xatu.ExecutionBlockMetrics.StateReads.accounts:type_name -> google.protobuf.UInt64Value
-	268,  // 982: xatu.ExecutionBlockMetrics.StateReads.storage_slots:type_name -> google.protobuf.UInt64Value
-	268,  // 983: xatu.ExecutionBlockMetrics.StateReads.code:type_name -> google.protobuf.UInt64Value
-	268,  // 984: xatu.ExecutionBlockMetrics.StateReads.code_bytes:type_name -> google.protobuf.UInt64Value
-	268,  // 985: xatu.ExecutionBlockMetrics.StateWrites.accounts:type_name -> google.protobuf.UInt64Value
-	268,  // 986: xatu.ExecutionBlockMetrics.StateWrites.accounts_deleted:type_name -> google.protobuf.UInt64Value
-	268,  // 987: xatu.ExecutionBlockMetrics.StateWrites.storage_slots:type_name -> google.protobuf.UInt64Value
-	268,  // 988: xatu.ExecutionBlockMetrics.StateWrites.storage_slots_deleted:type_name -> google.protobuf.UInt64Value
-	268,  // 989: xatu.ExecutionBlockMetrics.StateWrites.code:type_name -> google.protobuf.UInt64Value
-	268,  // 990: xatu.ExecutionBlockMetrics.StateWrites.code_bytes:type_name -> google.protobuf.UInt64Value
-	276,  // 991: xatu.ExecutionBlockMetrics.CacheEntry.hits:type_name -> google.protobuf.Int64Value
-	276,  // 992: xatu.ExecutionBlockMetrics.CacheEntry.misses:type_name -> google.protobuf.Int64Value
-	281,  // 993: xatu.ExecutionBlockMetrics.CacheEntry.hit_rate:type_name -> google.protobuf.DoubleValue
-	276,  // 994: xatu.ExecutionBlockMetrics.CodeCacheEntry.hits:type_name -> google.protobuf.Int64Value
-	276,  // 995: xatu.ExecutionBlockMetrics.CodeCacheEntry.misses:type_name -> google.protobuf.Int64Value
-	281,  // 996: xatu.ExecutionBlockMetrics.CodeCacheEntry.hit_rate:type_name -> google.protobuf.DoubleValue
-	276,  // 997: xatu.ExecutionBlockMetrics.CodeCacheEntry.hit_bytes:type_name -> google.protobuf.Int64Value
-	276,  // 998: xatu.ExecutionBlockMetrics.CodeCacheEntry.miss_bytes:type_name -> google.protobuf.Int64Value
-	2,    // 999: xatu.EventIngester.CreateEvents:input_type -> xatu.CreateEventsRequest
-	3,    // 1000: xatu.EventIngester.CreateEvents:output_type -> xatu.CreateEventsResponse
-	1000, // [1000:1001] is the sub-list for method output_type
-	999,  // [999:1000] is the sub-list for method input_type
-	999,  // [999:999] is the sub-list for extension type_name
-	999,  // [999:999] is the sub-list for extension extendee
-	0,    // [0:999] is the sub-list for field type_name
+	282,  // 762: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAttesterSlashingData.outcome:type_name -> google.protobuf.StringValue
+	5,    // 763: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 764: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 765: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 766: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.topic:type_name -> google.protobuf.StringValue
+	278,  // 767: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 768: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.message_id:type_name -> google.protobuf.StringValue
+	282,  // 769: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubProposerSlashingData.outcome:type_name -> google.protobuf.StringValue
+	5,    // 770: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 771: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 772: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 773: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.topic:type_name -> google.protobuf.StringValue
+	278,  // 774: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 775: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.message_id:type_name -> google.protobuf.StringValue
+	282,  // 776: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubVoluntaryExitData.outcome:type_name -> google.protobuf.StringValue
+	5,    // 777: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 778: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 779: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 780: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.topic:type_name -> google.protobuf.StringValue
+	278,  // 781: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 782: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.message_id:type_name -> google.protobuf.StringValue
+	282,  // 783: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBLSToExecutionChangeData.outcome:type_name -> google.protobuf.StringValue
+	268,  // 784: xatu.ClientMeta.AttestationDataSnapshot.requested_at_slot_start_diff_ms:type_name -> google.protobuf.UInt64Value
+	268,  // 785: xatu.ClientMeta.AttestationDataSnapshot.request_duration_ms:type_name -> google.protobuf.UInt64Value
+	269,  // 786: xatu.ClientMeta.AttestationDataSnapshot.timestamp:type_name -> google.protobuf.Timestamp
+	104,  // 787: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
+	106,  // 788: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
+	5,    // 789: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.epoch:type_name -> xatu.EpochV2
+	7,    // 790: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.slot:type_name -> xatu.SlotV2
+	186,  // 791: xatu.ClientMeta.AdditionalEthV1ValidatorAttestationDataData.Snapshot:type_name -> xatu.ClientMeta.AttestationDataSnapshot
+	5,    // 792: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.epoch:type_name -> xatu.EpochV2
+	7,    // 793: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.slot:type_name -> xatu.SlotV2
+	10,   // 794: xatu.ClientMeta.AdditionalEthV1EventsBlobSidecarData.propagation:type_name -> xatu.PropagationV2
+	5,    // 795: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.epoch:type_name -> xatu.EpochV2
+	7,    // 796: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.slot:type_name -> xatu.SlotV2
+	10,   // 797: xatu.ClientMeta.AdditionalEthV1EventsDataColumnSidecarData.propagation:type_name -> xatu.PropagationV2
+	5,    // 798: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.epoch:type_name -> xatu.EpochV2
+	7,    // 799: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.slot:type_name -> xatu.SlotV2
+	268,  // 800: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.data_size:type_name -> google.protobuf.UInt64Value
+	268,  // 801: xatu.ClientMeta.AdditionalEthV1BeaconBlobSidecarData.data_empty_size:type_name -> google.protobuf.UInt64Value
+	104,  // 802: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
+	106,  // 803: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
+	7,    // 804: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.slot:type_name -> xatu.SlotV2
+	5,    // 805: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.epoch:type_name -> xatu.EpochV2
+	10,   // 806: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.propagation:type_name -> xatu.PropagationV2
+	12,   // 807: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.attesting_validator:type_name -> xatu.AttestingValidatorV2
+	378,  // 808: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.peer:type_name -> xatu.libp2p.Peer
+	278,  // 809: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.subnet:type_name -> google.protobuf.UInt32Value
+	279,  // 810: xatu.ClientMeta.AdditionalBeaconP2PAttestationData.validated:type_name -> google.protobuf.BoolValue
+	5,    // 811: xatu.ClientMeta.AdditionalEthV1ProposerDutyData.epoch:type_name -> xatu.EpochV2
+	7,    // 812: xatu.ClientMeta.AdditionalEthV1ProposerDutyData.slot:type_name -> xatu.SlotV2
+	32,   // 813: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.block:type_name -> xatu.BlockIdentifier
+	268,  // 814: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.position_in_block:type_name -> google.protobuf.UInt64Value
+	5,    // 815: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.epoch:type_name -> xatu.EpochV2
+	7,    // 816: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.slot:type_name -> xatu.SlotV2
+	104,  // 817: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.source:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationSourceV2Data
+	106,  // 818: xatu.ClientMeta.AdditionalEthV2BeaconBlockElaboratedAttestationData.target:type_name -> xatu.ClientMeta.AdditionalEthV1AttestationTargetV2Data
+	377,  // 819: xatu.ClientMeta.AdditionalLibP2PTraceAddPeerData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 820: xatu.ClientMeta.AdditionalLibP2PTraceRemovePeerData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 821: xatu.ClientMeta.AdditionalLibP2PTraceRecvRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 822: xatu.ClientMeta.AdditionalLibP2PTraceSendRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 823: xatu.ClientMeta.AdditionalLibP2PTraceDropRPCData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 824: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIHaveData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 825: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIWantData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 826: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlIDontWantData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 827: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlGraftData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 828: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaControlPruneData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 829: xatu.ClientMeta.AdditionalLibP2PTraceJoinData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 830: xatu.ClientMeta.AdditionalLibP2PTraceLeaveData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 831: xatu.ClientMeta.AdditionalLibP2PTraceGraftData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 832: xatu.ClientMeta.AdditionalLibP2PTracePruneData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 833: xatu.ClientMeta.AdditionalLibP2PTraceDuplicateMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 834: xatu.ClientMeta.AdditionalLibP2PTraceDeliverMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 835: xatu.ClientMeta.AdditionalLibP2PTracePublishMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 836: xatu.ClientMeta.AdditionalLibP2PTraceRejectMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 837: xatu.ClientMeta.AdditionalLibP2PTraceConnectedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 838: xatu.ClientMeta.AdditionalLibP2PTraceDisconnectedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 839: xatu.ClientMeta.AdditionalLibP2PTraceSyntheticHeartbeatData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 840: xatu.ClientMeta.AdditionalLibP2PTraceHandleMetadataData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 841: xatu.ClientMeta.AdditionalLibP2PTraceHandleStatusData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 842: xatu.ClientMeta.AdditionalLibP2PTraceIdentifyData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 843: xatu.ClientMeta.AdditionalLibP2PTraceGoodbyeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 844: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	5,    // 845: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.epoch:type_name -> xatu.EpochV2
+	7,    // 846: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.slot:type_name -> xatu.SlotV2
+	5,    // 847: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 848: xatu.ClientMeta.AdditionalLibP2PTraceRpcDataColumnCustodyProbeData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 849: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaSubscriptionData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	377,  // 850: xatu.ClientMeta.AdditionalLibP2PTraceRPCMetaMessageData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	5,    // 851: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.epoch:type_name -> xatu.EpochV2
+	7,    // 852: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.slot:type_name -> xatu.SlotV2
+	5,    // 853: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 854: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 855: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.propagation:type_name -> xatu.PropagationV2
+	377,  // 856: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 857: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.topic:type_name -> google.protobuf.StringValue
+	278,  // 858: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 859: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_id:type_name -> google.protobuf.StringValue
+	278,  // 860: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_compressed:type_name -> google.protobuf.UInt32Value
+	278,  // 861: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_uncompressed:type_name -> google.protobuf.UInt32Value
+	282,  // 862: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconBlockData.message_size_source:type_name -> google.protobuf.StringValue
+	5,    // 863: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData.epoch:type_name -> xatu.EpochV2
+	5,    // 864: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationTargetData.epoch:type_name -> xatu.EpochV2
+	223,  // 865: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.source:type_name -> xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData
+	224,  // 866: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.target:type_name -> xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationTargetData
+	7,    // 867: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.slot:type_name -> xatu.SlotV2
+	5,    // 868: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.epoch:type_name -> xatu.EpochV2
+	10,   // 869: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.propagation:type_name -> xatu.PropagationV2
+	12,   // 870: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.attesting_validator:type_name -> xatu.AttestingValidatorV2
+	5,    // 871: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 872: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 873: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 874: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.topic:type_name -> google.protobuf.StringValue
+	278,  // 875: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 876: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBeaconAttestationData.message_id:type_name -> google.protobuf.StringValue
+	5,    // 877: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.epoch:type_name -> xatu.EpochV2
+	7,    // 878: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.slot:type_name -> xatu.SlotV2
+	5,    // 879: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 880: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 881: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.propagation:type_name -> xatu.PropagationV2
+	268,  // 882: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.aggregator_index:type_name -> google.protobuf.UInt64Value
+	377,  // 883: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 884: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.topic:type_name -> google.protobuf.StringValue
+	278,  // 885: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 886: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_id:type_name -> google.protobuf.StringValue
+	278,  // 887: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_compressed:type_name -> google.protobuf.UInt32Value
+	278,  // 888: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_uncompressed:type_name -> google.protobuf.UInt32Value
+	282,  // 889: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubAggregateAndProofData.message_size_source:type_name -> google.protobuf.StringValue
+	5,    // 890: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.epoch:type_name -> xatu.EpochV2
+	7,    // 891: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.slot:type_name -> xatu.SlotV2
+	5,    // 892: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 893: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 894: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.propagation:type_name -> xatu.PropagationV2
+	377,  // 895: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 896: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.topic:type_name -> google.protobuf.StringValue
+	278,  // 897: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 898: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubBlobSidecarData.message_id:type_name -> google.protobuf.StringValue
+	5,    // 899: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.epoch:type_name -> xatu.EpochV2
+	7,    // 900: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.slot:type_name -> xatu.SlotV2
+	5,    // 901: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 902: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 903: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.propagation:type_name -> xatu.PropagationV2
+	377,  // 904: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 905: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.topic:type_name -> google.protobuf.StringValue
+	278,  // 906: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 907: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubDataColumnSidecarData.message_id:type_name -> google.protobuf.StringValue
+	5,    // 908: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 909: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 910: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 911: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.topic:type_name -> google.protobuf.StringValue
+	278,  // 912: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.message_size:type_name -> google.protobuf.UInt32Value
+	282,  // 913: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubMessagePayloadData.message_id:type_name -> google.protobuf.StringValue
+	5,    // 914: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.epoch:type_name -> xatu.EpochV2
+	7,    // 915: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.slot:type_name -> xatu.SlotV2
+	5,    // 916: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 917: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 918: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.propagation:type_name -> xatu.PropagationV2
+	377,  // 919: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 920: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.topic:type_name -> google.protobuf.StringValue
+	278,  // 921: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnData.message_size:type_name -> google.protobuf.UInt32Value
+	5,    // 922: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.epoch:type_name -> xatu.EpochV2
+	7,    // 923: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.slot:type_name -> xatu.SlotV2
+	5,    // 924: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 925: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.wallclock_slot:type_name -> xatu.SlotV2
+	10,   // 926: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.propagation:type_name -> xatu.PropagationV2
+	377,  // 927: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 928: xatu.ClientMeta.AdditionalLibP2PTraceDataColumnCompletedData.topic:type_name -> google.protobuf.StringValue
+	5,    // 929: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.epoch:type_name -> xatu.EpochV2
+	7,    // 930: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.slot:type_name -> xatu.SlotV2
+	5,    // 931: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.wallclock_epoch:type_name -> xatu.EpochV2
+	7,    // 932: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.wallclock_slot:type_name -> xatu.SlotV2
+	377,  // 933: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.metadata:type_name -> xatu.libp2p.TraceEventMetadata
+	282,  // 934: xatu.ClientMeta.AdditionalLibP2PTraceGossipSubPartialDataColumnOutcomeData.topic:type_name -> google.protobuf.StringValue
+	5,    // 935: xatu.ClientMeta.AdditionalEthV1ValidatorsData.epoch:type_name -> xatu.EpochV2
+	379,  // 936: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.relay:type_name -> xatu.mevrelay.Relay
+	7,    // 937: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.slot:type_name -> xatu.SlotV2
+	7,    // 938: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.wallclock_slot:type_name -> xatu.SlotV2
+	5,    // 939: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.epoch:type_name -> xatu.EpochV2
+	5,    // 940: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.wallclock_epoch:type_name -> xatu.EpochV2
+	268,  // 941: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.requested_at_slot_time:type_name -> google.protobuf.UInt64Value
+	268,  // 942: xatu.ClientMeta.AdditionalMevRelayBidTraceBuilderBlockSubmissionData.response_at_slot_time:type_name -> google.protobuf.UInt64Value
+	379,  // 943: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.relay:type_name -> xatu.mevrelay.Relay
+	7,    // 944: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.slot:type_name -> xatu.SlotV2
+	7,    // 945: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.wallclock_slot:type_name -> xatu.SlotV2
+	5,    // 946: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.epoch:type_name -> xatu.EpochV2
+	5,    // 947: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.wallclock_epoch:type_name -> xatu.EpochV2
+	268,  // 948: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.requested_at_slot_time:type_name -> google.protobuf.UInt64Value
+	268,  // 949: xatu.ClientMeta.AdditionalMevRelayPayloadDeliveredData.response_at_slot_time:type_name -> google.protobuf.UInt64Value
+	5,    // 950: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.epoch:type_name -> xatu.EpochV2
+	7,    // 951: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.slot:type_name -> xatu.SlotV2
+	268,  // 952: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_count:type_name -> google.protobuf.UInt64Value
+	268,  // 953: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_total_bytes:type_name -> google.protobuf.UInt64Value
+	268,  // 954: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.transactions_total_bytes_compressed:type_name -> google.protobuf.UInt64Value
+	268,  // 955: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.total_bytes:type_name -> google.protobuf.UInt64Value
+	268,  // 956: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.total_bytes_compressed:type_name -> google.protobuf.UInt64Value
+	268,  // 957: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.request_duration_ms:type_name -> google.protobuf.UInt64Value
+	269,  // 958: xatu.ClientMeta.AdditionalEthV3ValidatorBlockData.requested_at:type_name -> google.protobuf.Timestamp
+	379,  // 959: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.relay:type_name -> xatu.mevrelay.Relay
+	7,    // 960: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.slot:type_name -> xatu.SlotV2
+	7,    // 961: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.wallclock_slot:type_name -> xatu.SlotV2
+	5,    // 962: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.epoch:type_name -> xatu.EpochV2
+	5,    // 963: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.wallclock_epoch:type_name -> xatu.EpochV2
+	268,  // 964: xatu.ClientMeta.AdditionalMevRelayValidatorRegistrationData.validator_index:type_name -> google.protobuf.UInt64Value
+	5,    // 965: xatu.ClientMeta.AdditionalNodeRecordConsensusData.finalized_epoch:type_name -> xatu.EpochV2
+	7,    // 966: xatu.ClientMeta.AdditionalNodeRecordConsensusData.head_slot:type_name -> xatu.SlotV2
+	5,    // 967: xatu.ClientMeta.AdditionalNodeRecordConsensusData.head_epoch:type_name -> xatu.EpochV2
+	5,    // 968: xatu.ClientMeta.AdditionalConsensusEngineAPINewPayloadData.epoch:type_name -> xatu.EpochV2
+	7,    // 969: xatu.ClientMeta.AdditionalConsensusEngineAPINewPayloadData.slot:type_name -> xatu.SlotV2
+	5,    // 970: xatu.ClientMeta.AdditionalConsensusEngineAPIGetBlobsData.epoch:type_name -> xatu.EpochV2
+	7,    // 971: xatu.ClientMeta.AdditionalConsensusEngineAPIGetBlobsData.slot:type_name -> xatu.SlotV2
+	5,    // 972: xatu.ClientMeta.AdditionalEthV1BeaconBlobData.epoch:type_name -> xatu.EpochV2
+	7,    // 973: xatu.ClientMeta.AdditionalEthV1BeaconBlobData.slot:type_name -> xatu.SlotV2
+	8,    // 974: xatu.ClientMeta.Ethereum.Execution.fork_id:type_name -> xatu.ForkID
+	269,  // 975: xatu.ServerMeta.Event.received_date_time:type_name -> google.protobuf.Timestamp
+	246,  // 976: xatu.ServerMeta.Client.geo:type_name -> xatu.ServerMeta.Geo
+	246,  // 977: xatu.ServerMeta.Peer.geo:type_name -> xatu.ServerMeta.Geo
+	248,  // 978: xatu.ServerMeta.AdditionalBeaconP2PAttestationData.peer:type_name -> xatu.ServerMeta.Peer
+	248,  // 979: xatu.ServerMeta.AdditionalLibp2PTraceConnectedData.peer:type_name -> xatu.ServerMeta.Peer
+	248,  // 980: xatu.ServerMeta.AdditionalLibp2PTraceDisconnectedData.peer:type_name -> xatu.ServerMeta.Peer
+	248,  // 981: xatu.ServerMeta.AdditionalLibP2PTraceSyntheticHeartbeatData.peer:type_name -> xatu.ServerMeta.Peer
+	248,  // 982: xatu.ServerMeta.AdditionalLibp2PTraceIdentifyData.peer:type_name -> xatu.ServerMeta.Peer
+	246,  // 983: xatu.ServerMeta.AdditionalNodeRecordConsensusData.geo:type_name -> xatu.ServerMeta.Geo
+	246,  // 984: xatu.ServerMeta.AdditionalNodeRecordExecutionData.geo:type_name -> xatu.ServerMeta.Geo
+	268,  // 985: xatu.ExecutionBlockMetrics.StateReads.accounts:type_name -> google.protobuf.UInt64Value
+	268,  // 986: xatu.ExecutionBlockMetrics.StateReads.storage_slots:type_name -> google.protobuf.UInt64Value
+	268,  // 987: xatu.ExecutionBlockMetrics.StateReads.code:type_name -> google.protobuf.UInt64Value
+	268,  // 988: xatu.ExecutionBlockMetrics.StateReads.code_bytes:type_name -> google.protobuf.UInt64Value
+	268,  // 989: xatu.ExecutionBlockMetrics.StateWrites.accounts:type_name -> google.protobuf.UInt64Value
+	268,  // 990: xatu.ExecutionBlockMetrics.StateWrites.accounts_deleted:type_name -> google.protobuf.UInt64Value
+	268,  // 991: xatu.ExecutionBlockMetrics.StateWrites.storage_slots:type_name -> google.protobuf.UInt64Value
+	268,  // 992: xatu.ExecutionBlockMetrics.StateWrites.storage_slots_deleted:type_name -> google.protobuf.UInt64Value
+	268,  // 993: xatu.ExecutionBlockMetrics.StateWrites.code:type_name -> google.protobuf.UInt64Value
+	268,  // 994: xatu.ExecutionBlockMetrics.StateWrites.code_bytes:type_name -> google.protobuf.UInt64Value
+	276,  // 995: xatu.ExecutionBlockMetrics.CacheEntry.hits:type_name -> google.protobuf.Int64Value
+	276,  // 996: xatu.ExecutionBlockMetrics.CacheEntry.misses:type_name -> google.protobuf.Int64Value
+	281,  // 997: xatu.ExecutionBlockMetrics.CacheEntry.hit_rate:type_name -> google.protobuf.DoubleValue
+	276,  // 998: xatu.ExecutionBlockMetrics.CodeCacheEntry.hits:type_name -> google.protobuf.Int64Value
+	276,  // 999: xatu.ExecutionBlockMetrics.CodeCacheEntry.misses:type_name -> google.protobuf.Int64Value
+	281,  // 1000: xatu.ExecutionBlockMetrics.CodeCacheEntry.hit_rate:type_name -> google.protobuf.DoubleValue
+	276,  // 1001: xatu.ExecutionBlockMetrics.CodeCacheEntry.hit_bytes:type_name -> google.protobuf.Int64Value
+	276,  // 1002: xatu.ExecutionBlockMetrics.CodeCacheEntry.miss_bytes:type_name -> google.protobuf.Int64Value
+	2,    // 1003: xatu.EventIngester.CreateEvents:input_type -> xatu.CreateEventsRequest
+	3,    // 1004: xatu.EventIngester.CreateEvents:output_type -> xatu.CreateEventsResponse
+	1004, // [1004:1005] is the sub-list for method output_type
+	1003, // [1003:1004] is the sub-list for method input_type
+	1003, // [1003:1003] is the sub-list for extension type_name
+	1003, // [1003:1003] is the sub-list for extension extendee
+	0,    // [0:1003] is the sub-list for field type_name
 }
 
 func init() { file_pkg_proto_xatu_event_ingester_proto_init() }

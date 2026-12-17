@@ -25,6 +25,7 @@ pub(crate) struct Batch {
     pub(crate) topic_fork_digest_value: StrCol,
     pub(crate) topic_name: StrCol,
     pub(crate) topic_encoding: StrCol,
+    pub(crate) outcome: StrCol,
     pub(crate) signed_header_1_message_slot: Col<u32>,
     pub(crate) signed_header_1_message_proposer_index: Col<u32>,
     pub(crate) signed_header_1_message_body_root: FixedStr<66>,
@@ -113,6 +114,7 @@ impl crate::route::GeneratedBatch for Batch {
         "topic_fork_digest_value",
         "topic_name",
         "topic_encoding",
+        "outcome",
         "signed_header_1_message_slot",
         "signed_header_1_message_proposer_index",
         "signed_header_1_message_body_root",
@@ -164,6 +166,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "topic_fork_digest_value")?;
         self.topic_name.encode_into(&mut b, "topic_name")?;
         self.topic_encoding.encode_into(&mut b, "topic_encoding")?;
+        self.outcome.encode_into(&mut b, "outcome")?;
         self.signed_header_1_message_slot
             .encode_into(&mut b, "signed_header_1_message_slot")?;
         self.signed_header_1_message_proposer_index
@@ -245,6 +248,7 @@ impl crate::route::GeneratedBatch for Batch {
                 );
                 r.insert("topic_name".into(), self.topic_name.snap(i));
                 r.insert("topic_encoding".into(), self.topic_encoding.snap(i));
+                r.insert("outcome".into(), self.outcome.snap(i));
                 r.insert(
                     "signed_header_1_message_slot".into(),
                     self.signed_header_1_message_slot.snap(i),
@@ -472,6 +476,7 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
+        self.outcome.push(strv(a.and_then(|x| x.outcome.as_ref())));
         self.signed_header_1_message_slot.push(u64v(
             p.signed_header_1
                 .as_ref()

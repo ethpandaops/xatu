@@ -25,6 +25,7 @@ pub(crate) struct Batch {
     pub(crate) topic_fork_digest_value: StrCol,
     pub(crate) topic_name: StrCol,
     pub(crate) topic_encoding: StrCol,
+    pub(crate) outcome: StrCol,
     pub(crate) attestation_1_attesting_indices: Arr<u32>,
     pub(crate) attestation_1_signature: StrCol,
     pub(crate) attestation_1_data_beacon_block_root: FixedStr<66>,
@@ -119,6 +120,7 @@ impl crate::route::GeneratedBatch for Batch {
         "topic_fork_digest_value",
         "topic_name",
         "topic_encoding",
+        "outcome",
         "attestation_1_attesting_indices",
         "attestation_1_signature",
         "attestation_1_data_beacon_block_root",
@@ -176,6 +178,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "topic_fork_digest_value")?;
         self.topic_name.encode_into(&mut b, "topic_name")?;
         self.topic_encoding.encode_into(&mut b, "topic_encoding")?;
+        self.outcome.encode_into(&mut b, "outcome")?;
         self.attestation_1_attesting_indices
             .encode_into(&mut b, "attestation_1_attesting_indices")?;
         self.attestation_1_signature
@@ -269,6 +272,7 @@ impl crate::route::GeneratedBatch for Batch {
                 );
                 r.insert("topic_name".into(), self.topic_name.snap(i));
                 r.insert("topic_encoding".into(), self.topic_encoding.snap(i));
+                r.insert("outcome".into(), self.outcome.snap(i));
                 r.insert(
                     "attestation_1_attesting_indices".into(),
                     self.attestation_1_attesting_indices.snap(i),
@@ -488,6 +492,7 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
+        self.outcome.push(strv(a.and_then(|x| x.outcome.as_ref())));
         self.attestation_1_attesting_indices.push(
             p.attestation_1
                 .as_ref()

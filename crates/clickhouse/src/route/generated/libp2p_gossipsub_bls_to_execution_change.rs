@@ -25,6 +25,7 @@ pub(crate) struct Batch {
     pub(crate) topic_fork_digest_value: StrCol,
     pub(crate) topic_name: StrCol,
     pub(crate) topic_encoding: StrCol,
+    pub(crate) outcome: StrCol,
     pub(crate) exchanging_message_validator_index: Col<u32>,
     pub(crate) exchanging_message_from_bls_pubkey: StrCol,
     pub(crate) exchanging_message_to_execution_address: FixedStr<42>,
@@ -105,6 +106,7 @@ impl crate::route::GeneratedBatch for Batch {
         "topic_fork_digest_value",
         "topic_name",
         "topic_encoding",
+        "outcome",
         "exchanging_message_validator_index",
         "exchanging_message_from_bls_pubkey",
         "exchanging_message_to_execution_address",
@@ -148,6 +150,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "topic_fork_digest_value")?;
         self.topic_name.encode_into(&mut b, "topic_name")?;
         self.topic_encoding.encode_into(&mut b, "topic_encoding")?;
+        self.outcome.encode_into(&mut b, "outcome")?;
         self.exchanging_message_validator_index
             .encode_into(&mut b, "exchanging_message_validator_index")?;
         self.exchanging_message_from_bls_pubkey
@@ -213,6 +216,7 @@ impl crate::route::GeneratedBatch for Batch {
                 );
                 r.insert("topic_name".into(), self.topic_name.snap(i));
                 r.insert("topic_encoding".into(), self.topic_encoding.snap(i));
+                r.insert("outcome".into(), self.outcome.snap(i));
                 r.insert(
                     "exchanging_message_validator_index".into(),
                     self.exchanging_message_validator_index.snap(i),
@@ -362,6 +366,7 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
+        self.outcome.push(strv(a.and_then(|x| x.outcome.as_ref())));
         self.exchanging_message_validator_index
             .push(u64v(p.message.as_ref().and_then(|x| x.validator_index.as_ref())) as u32);
         self.exchanging_message_from_bls_pubkey

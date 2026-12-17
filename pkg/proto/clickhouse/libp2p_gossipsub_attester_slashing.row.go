@@ -29,6 +29,7 @@ type Libp2PGossipsubAttesterSlashingRow struct {
 	TopicForkDigestValue string `ch:"topic_fork_digest_value" json:"topic_fork_digest_value"`
 	TopicName string `ch:"topic_name" json:"topic_name"`
 	TopicEncoding string `ch:"topic_encoding" json:"topic_encoding"`
+	Outcome string `ch:"outcome" json:"outcome"`
 	Attestation_1AttestingIndices []uint32 `ch:"attestation_1_attesting_indices" json:"attestation_1_attesting_indices"`
 	Attestation_1Signature string `ch:"attestation_1_signature" json:"attestation_1_signature"`
 	Attestation_1DataBeaconBlockRoot *string `ch:"attestation_1_data_beacon_block_root" json:"attestation_1_data_beacon_block_root"`
@@ -86,6 +87,7 @@ func (r *Libp2PGossipsubAttesterSlashingRow) ToProto() *Libp2PGossipsubAttesterS
 	p.TopicForkDigestValue = r.TopicForkDigestValue
 	p.TopicName = r.TopicName
 	p.TopicEncoding = r.TopicEncoding
+	p.Outcome = r.Outcome
 	p.Attestation_1AttestingIndices = r.Attestation_1AttestingIndices
 	p.Attestation_1Signature = r.Attestation_1Signature
 	if r.Attestation_1DataBeaconBlockRoot != nil {

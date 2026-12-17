@@ -87,9 +87,7 @@ impl Ceiling {
         }
     }
 
-    async fn fetch(&self) -> Result<u64> {
-        let finality = self.beacon.finality().context("failed to fetch finality")?;
-        let root = finality.finalized.root;
+    async fn fetch(&self, root: Hash256) -> Result<u64> {
         let identifier = if root == Hash256::ZERO {
             "0".to_string()
         } else {
@@ -261,7 +259,8 @@ impl BackfillingBlock {
         let typ = self.type_name();
         let network = self.network_name.as_str();
         loop {
-            let ceiling = self.ceiling.fetch().await?;
+            let checkpoint = self.beacon.finalized().context("failed to fetch finality")?;
+            let ceiling = self.ceiling.fetch(checkpoint.root).await?;
             METRICS
                 .ceiling_block
                 .with_label_values(&[network])
@@ -354,7 +353,7 @@ impl BackfillingBlock {
                 sleep_for = duration::format(sleep),
                 "Caught up to CL-finalized ceiling, sleeping until next epoch"
             );
-            tokio::time::sleep(sleep).await;
+            self.beacon.wait_for_finality_change(checkpoint, sleep).await;
         }
     }
 
@@ -824,15 +823,24 @@ pub(crate) fn new_location(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
+    use std::{
+        convert::Infallible,
+        sync::{
+            Mutex,
+            atomic::{AtomicU64, Ordering},
+        },
     };
 
-    use axum::{Json, Router, routing::get};
+    use axum::{
+        Json, Router,
+        extract::Path,
+        response::sse::{Event, Sse},
+        routing::get,
+    };
     use bls::Signature;
     use serde_json::json;
     use ssz::Encode;
+    use tokio::sync::broadcast;
     use tonic::{
         Request, Response, Status,
         codec::CompressionEncoding,
@@ -981,62 +989,87 @@ pub(crate) mod tests {
     }
 
     pub(crate) async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
-        beacon_at(Arc::new(AtomicU64::new(1)), finalized_execution_block).await
+        beacon_at(Arc::clone(&finalized_execution_block), finalized_execution_block).await
     }
 
     pub(crate) async fn beacon_at(
         finalized_epoch: Arc<AtomicU64>,
         finalized_execution_block: Arc<AtomicU64>,
     ) -> Arc<BeaconNode> {
-        let finalized = Arc::clone(&finalized_execution_block);
-        let app =
-            Router::new()
-                .route(
-                    "/eth/v1/config/spec",
-                    get(|| async {
-                        Json(json!({ "data": {
-                            "SECONDS_PER_SLOT": "12",
-                            "SLOTS_PER_EPOCH": "32",
-                            "ALTAIR_FORK_EPOCH": "0",
-                            "BELLATRIX_FORK_EPOCH": "0",
-                            "DEPOSIT_CHAIN_ID": "7",
-                        }}))
-                    }),
-                )
-                .route(
-                    "/eth/v1/beacon/genesis",
-                    get(|| async {
-                        Json(json!({ "data": {
-                            "genesis_time": "0",
-                            "genesis_validators_root": format!("{:?}", Hash256::ZERO),
-                            "genesis_fork_version": "0x00000000",
-                        }}))
-                    }),
-                )
-                .route(
-                    "/eth/v1/node/version",
-                    get(|| async { Json(json!({ "data": { "version": "mock" } })) }),
-                )
-                .route(
-                    "/eth/v1/beacon/states/head/finality_checkpoints",
-                    get(move || async move {
-                        let checkpoint = json!({
-                            "epoch": finalized_epoch.load(Ordering::SeqCst).to_string(),
-                            "root": format!("{:?}", root(finalized.load(Ordering::SeqCst))),
-                        });
-                        Json(json!({ "data": {
-                            "previous_justified": checkpoint,
-                            "current_justified": checkpoint,
-                            "finalized": checkpoint,
-                        }}))
-                    }),
-                )
-                .route(
-                    "/eth/v2/beacon/blocks/{block_id}",
-                    get(move || async move {
-                        finalized_block_ssz(finalized_execution_block.load(Ordering::SeqCst))
-                    }),
-                );
+        announcing_beacon(finalized_epoch, finalized_execution_block)
+            .await
+            .0
+    }
+
+    async fn announcing_beacon(
+        finalized_epoch: Arc<AtomicU64>,
+        finalized: Arc<AtomicU64>,
+    ) -> (Arc<BeaconNode>, broadcast::Sender<String>) {
+        let (announce, _) = broadcast::channel(8);
+        let events = announce.clone();
+        let app = Router::new()
+            .route(
+                "/eth/v1/config/spec",
+                get(|| async {
+                    Json(json!({ "data": {
+                        "SECONDS_PER_SLOT": "12",
+                        "SLOTS_PER_EPOCH": "32",
+                        "ALTAIR_FORK_EPOCH": "0",
+                        "BELLATRIX_FORK_EPOCH": "0",
+                        "DEPOSIT_CHAIN_ID": "7",
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(|| async {
+                    Json(json!({ "data": {
+                        "genesis_time": "0",
+                        "genesis_validators_root": format!("{:?}", Hash256::ZERO),
+                        "genesis_fork_version": "0x00000000",
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/node/version",
+                get(|| async { Json(json!({ "data": { "version": "mock" } })) }),
+            )
+            .route(
+                "/eth/v1/beacon/states/head/finality_checkpoints",
+                get(move || async move {
+                    let checkpoint = json!({
+                        "epoch": finalized_epoch.load(Ordering::SeqCst).to_string(),
+                        "root": format!("{:?}", root(finalized.load(Ordering::SeqCst))),
+                    });
+                    Json(json!({ "data": {
+                        "previous_justified": checkpoint,
+                        "current_justified": checkpoint,
+                        "finalized": checkpoint,
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v2/beacon/blocks/{block_id}",
+                get(|Path(id): Path<String>| async move {
+                    let execution_block = id
+                        .parse::<Hash256>()
+                        .map_or(0, |root| u64::from_be_bytes(root.0[24..].try_into().unwrap()));
+                    finalized_block_ssz(execution_block)
+                }),
+            )
+            .route(
+                "/eth/v1/events",
+                get(move || {
+                    let events = events.subscribe();
+                    async move {
+                        Sse::new(futures::stream::unfold(events, |mut events| async move {
+                            let data = events.recv().await.ok()?;
+                            let event = Event::default().event("finalized_checkpoint").data(data);
+                            Some((Ok::<_, Infallible>(event), events))
+                        }))
+                    }
+                }),
+            );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -1051,7 +1084,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         beacon.start().await.unwrap();
-        beacon
+        (beacon, announce)
     }
 
     #[tokio::test(start_paused = true)]
@@ -1103,6 +1136,51 @@ pub(crate) mod tests {
         assert_eq!(store.marker(), (110, 0));
         let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
         assert!(idle.is_err(), "expected no more work, got {idle:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_caught_up_iterator_moves_on_when_the_beacon_node_announces_finality() {
+        let typ = CannonType::ExecutionCanonicalLogs;
+        let (beacon, announce) =
+            announcing_beacon(Arc::new(AtomicU64::new(1)), Arc::new(AtomicU64::new(100))).await;
+        let store = Store::new(Some(new_location(typ, "7", 100, 0, false).unwrap()));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig::default(),
+            },
+        );
+
+        let finalize = async {
+            while announce.receiver_count() == 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let event = json!({
+                "block": format!("{:?}", root(132)),
+                "state": format!("{:?}", Hash256::ZERO),
+                "epoch": "2",
+                "execution_optimistic": false,
+            });
+            announce.send(event.to_string()).unwrap();
+        };
+        let (next, ()) = tokio::time::timeout(Duration::from_secs(600), async {
+            tokio::join!(iterator.next(), finalize)
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(
+            next.unwrap(),
+            Position {
+                from: 101,
+                to: 132,
+                direction: Direction::Head
+            }
+        );
     }
 
     #[tokio::test(start_paused = true)]

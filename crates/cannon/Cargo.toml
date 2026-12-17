@@ -24,7 +24,7 @@ axum.workspace = true
 bls.workspace = true
 clap.workspace = true
 cryo_freeze.workspace = true
-eth2.workspace = true
+eth2 = { workspace = true, features = ["events"] }
 ethereum_ssz.workspace = true
 futures.workspace = true
 kzg.workspace = true

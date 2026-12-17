@@ -17,15 +17,18 @@ use std::{
 use anyhow::{Result, anyhow, bail};
 use eth2::{
     BeaconNodeHttpClient,
-    types::{CommitteeData, FinalityCheckpointsData, GenesisData, StateId, SyncingData, ValidatorData},
+    types::{CommitteeData, EventKind, EventTopic, GenesisData, StateId, SyncingData, ValidatorData},
 };
+use futures::StreamExt;
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
 use serde_json::Value;
-use tokio::sync::{Mutex, Semaphore, mpsc};
+use tokio::sync::{Mutex, Semaphore, mpsc, watch};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use types::{ChainSpec, Epoch, Hash256, MainnetEthSpec, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
-use xatu_common::metrics;
+use types::{
+    ChainSpec, Checkpoint, Epoch, Hash256, MainnetEthSpec, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
+};
+use xatu_common::{duration, metrics};
 use xatu_ethereum::{
     beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
     wallclock::Wallclock,
@@ -159,7 +162,7 @@ pub(crate) struct BeaconNode {
     network: OnceLock<Network>,
     wallclock: OnceLock<Wallclock>,
     node_version: RwLock<String>,
-    finality: RwLock<Option<FinalityCheckpointsData>>,
+    finalized: watch::Sender<Option<Checkpoint>>,
     syncing: RwLock<Option<SyncingData>>,
     blocks: Cache<u64, SharedBlock>,
     fetch_sem: Semaphore,
@@ -237,7 +240,7 @@ impl BeaconNode {
             network: OnceLock::new(),
             wallclock: OnceLock::new(),
             node_version: RwLock::new(String::new()),
-            finality: RwLock::new(None),
+            finalized: watch::Sender::new(None),
             syncing: RwLock::new(None),
             blocks,
             fetch_sem: Semaphore::new(cfg.block_preload_workers.max(1) as usize),
@@ -325,12 +328,33 @@ impl BeaconNode {
             .unwrap_or(Duration::from_secs(12))
     }
 
-    pub(crate) fn finality(&self) -> Result<FinalityCheckpointsData> {
-        self.finality
-            .read()
-            .map_err(|_| anyhow!("finality lock poisoned"))?
-            .clone()
+    fn duration_to_next_slot(&self) -> Duration {
+        self.wallclock()
+            .map_or(Duration::from_secs(12), Wallclock::duration_to_next_slot)
+    }
+
+    /// The newest finalized checkpoint the node has reported, from its `finalized_checkpoint`
+    /// events or its head state, whichever saw it first.
+    pub(crate) fn finalized(&self) -> Result<Checkpoint> {
+        self.finalized
+            .borrow()
             .ok_or_else(|| anyhow!("finality not available"))
+    }
+
+    /// Waits until the node reports a finalized checkpoint other than `seen`, or for `timeout`.
+    pub(crate) async fn wait_for_finality_change(&self, seen: Checkpoint, timeout: Duration) {
+        let mut finalized = self.finalized.subscribe();
+        let _ = tokio::time::timeout(timeout, finalized.wait_for(|c| *c != Some(seen))).await;
+    }
+
+    fn advance_finalized(&self, checkpoint: Checkpoint) {
+        self.finalized.send_if_modified(|current| {
+            if current.is_some_and(|c| c.epoch >= checkpoint.epoch) {
+                return false;
+            }
+            *current = Some(checkpoint);
+            true
+        });
     }
 
     async fn refresh_metadata(&self) -> Result<()> {
@@ -423,8 +447,52 @@ impl BeaconNode {
             .map_err(error)?
             .ok_or_else(|| anyhow!("finality not found"))?
             .data;
-        *self.finality.write().map_err(|_| anyhow!("lock poisoned"))? = Some(data);
+        self.advance_finalized(data.finalized);
         Ok(())
+    }
+
+    async fn follow_finalized_checkpoints(&self) {
+        let mut delay = Duration::from_secs(1);
+        loop {
+            match self
+                .client
+                .get_events::<E>(&[EventTopic::FinalizedCheckpoint])
+                .await
+            {
+                Ok(mut events) => {
+                    let epoch = self.epoch_start(1).saturating_sub(self.epoch_start(0));
+                    let ended = loop {
+                        let silence = self.duration_to_next_epoch() + epoch;
+                        match tokio::time::timeout(silence, events.next()).await {
+                            Ok(Some(Ok(EventKind::FinalizedCheckpoint(c)))) => {
+                                delay = Duration::from_secs(1);
+                                self.advance_finalized(Checkpoint {
+                                    epoch: c.epoch,
+                                    root: c.block,
+                                });
+                            }
+                            Ok(Some(Ok(_))) => {}
+                            Ok(Some(Err(e))) => break error(e),
+                            Ok(None) => break anyhow!("the beacon node closed the stream"),
+                            Err(_) => break anyhow!("no event for {}", duration::format(silence)),
+                        }
+                    };
+                    tracing::debug!(
+                        module = BEACON_MODULE,
+                        error = %ended,
+                        "Finalized checkpoint event stream ended, resubscribing"
+                    );
+                }
+                Err(e) => tracing::warn!(
+                    module = BEACON_MODULE,
+                    error = %error(e),
+                    next_attempt = u64::try_from(delay.as_nanos()).unwrap_or(u64::MAX),
+                    "Failed to subscribe to finalized checkpoint events"
+                ),
+            }
+            tokio::time::sleep(delay).await;
+            delay = (delay * 2).min(Duration::from_secs(60));
+        }
     }
 
     fn spawn<F>(&self, fut: F)
@@ -497,12 +565,22 @@ impl BeaconNode {
         });
 
         let node = Arc::clone(self);
+        self.spawn(async move { node.follow_finalized_checkpoints().await });
+
+        let node = Arc::clone(self);
         self.spawn(async move {
             loop {
-                tokio::time::sleep(node.duration_to_next_epoch() + Duration::from_secs(3)).await;
+                tokio::time::sleep(node.duration_to_next_slot() + Duration::from_secs(4)).await;
                 if let Err(e) = node.refresh_finality().await {
                     tracing::debug!(error = %e, "Failed to fetch finality");
                 }
+            }
+        });
+
+        let node = Arc::clone(self);
+        self.spawn(async move {
+            loop {
+                tokio::time::sleep(node.duration_to_next_epoch() + Duration::from_secs(3)).await;
                 if let Err(e) = node.refresh_spec().await {
                     tracing::error!(error = %e, "Failed to refresh spec");
                 }

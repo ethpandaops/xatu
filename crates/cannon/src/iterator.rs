@@ -290,10 +290,9 @@ impl BackfillingCheckpoint {
         loop {
             let checkpoint = self
                 .beacon
-                .finality()
+                .finalized()
                 .context("failed to fetch finality")
                 .context("failed to fetch latest checkpoint")?
-                .finalized
                 .epoch
                 .as_u64();
             METRICS

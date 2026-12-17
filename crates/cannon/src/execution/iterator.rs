@@ -87,9 +87,7 @@ impl Ceiling {
         }
     }
 
-    async fn fetch(&self) -> Result<u64> {
-        let finality = self.beacon.finality().context("failed to fetch finality")?;
-        let root = finality.finalized.root;
+    async fn fetch(&self, root: Hash256) -> Result<u64> {
         let identifier = if root == Hash256::ZERO {
             "0".to_string()
         } else {
@@ -261,7 +259,8 @@ impl BackfillingBlock {
         let typ = self.type_name();
         let network = self.network_name.as_str();
         loop {
-            let ceiling = self.ceiling.fetch().await?;
+            let checkpoint = self.beacon.finalized().context("failed to fetch finality")?;
+            let ceiling = self.ceiling.fetch(checkpoint.root).await?;
             METRICS
                 .ceiling_block
                 .with_label_values(&[network])
@@ -354,7 +353,7 @@ impl BackfillingBlock {
                 sleep_for = duration::format(sleep),
                 "Caught up to CL-finalized ceiling, sleeping until next epoch"
             );
-            tokio::time::sleep(sleep).await;
+            self.beacon.wait_for_finality_change(checkpoint, sleep).await;
         }
     }
 
@@ -981,7 +980,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
-        beacon_at(Arc::new(AtomicU64::new(1)), finalized_execution_block).await
+        beacon_at(Arc::clone(&finalized_execution_block), finalized_execution_block).await
     }
 
     pub(crate) async fn beacon_at(
@@ -1103,6 +1102,55 @@ pub(crate) mod tests {
         assert_eq!(store.marker(), (110, 0));
         let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
         assert!(idle.is_err(), "expected no more work, got {idle:?}");
+    }
+
+    #[tokio::test]
+    async fn a_caught_up_iterator_moves_on_when_the_head_state_finalizes_a_new_epoch() {
+        let typ = CannonType::ExecutionCanonicalLogs;
+        let finalized_epoch = Arc::new(AtomicU64::new(1));
+        let finalized_execution_block = Arc::new(AtomicU64::new(100));
+        let beacon = beacon_at(
+            Arc::clone(&finalized_epoch),
+            Arc::clone(&finalized_execution_block),
+        )
+        .await;
+        let store = Store::new(Some(new_location(typ, "7", 100, 0, false).unwrap()));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(Arc::clone(&beacon))),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig::default(),
+            },
+        );
+        let next_epoch = beacon.duration_to_next_epoch() + Duration::from_secs(5);
+        let started = tokio::time::Instant::now();
+
+        let finalize = async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            finalized_execution_block.store(132, Ordering::SeqCst);
+            finalized_epoch.store(2, Ordering::SeqCst);
+        };
+        let (next, ()) = tokio::join!(
+            tokio::time::timeout(Duration::from_secs(10), iterator.next()),
+            finalize
+        );
+
+        assert_eq!(
+            next.unwrap().unwrap(),
+            Position {
+                from: 101,
+                to: 132,
+                direction: Direction::Head
+            }
+        );
+        assert!(
+            started.elapsed() + Duration::from_secs(1) < next_epoch,
+            "moved on after {:?}, the epoch timer fires after {next_epoch:?}",
+            started.elapsed()
+        );
     }
 
     #[tokio::test(start_paused = true)]

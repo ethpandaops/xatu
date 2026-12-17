@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
 use xatu_proto::xatu::{self as x, CannonType, decorated_event::Data as D, event::Name};
@@ -29,6 +29,12 @@ pub(crate) struct Dataset {
     /// disagree with each other. `None` is nothing to check.
     check: Option<fn(&Rows<'_>) -> Result<()>>,
 }
+
+/// Rows that fail their dataset's check, so they cannot be what the blocks hold. The node can
+/// answer correctly when asked again, so the range is retried.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub(crate) struct Rejected(String);
 
 /// How a dataset is collected. A block access list dataset is one of several that cryo fills from
 /// the same `eth_getBlockAccessList`, so they are collected together.
@@ -151,7 +157,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("data", Str),
         ],
         collect: Collect::Scalar,
-        check: None,
+        check: Some(block_log_indexes),
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
@@ -251,7 +257,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("value", U256),
         ],
         collect: Collect::Scalar,
-        check: None,
+        check: Some(transfer_log_order),
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc20Transfers(x::ExecutionCanonicalErc20Transfers {
@@ -288,7 +294,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("token_id", U256),
         ],
         collect: Collect::Scalar,
-        check: None,
+        check: Some(transfer_log_order),
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc721Transfers(x::ExecutionCanonicalErc721Transfers {
@@ -947,10 +953,12 @@ impl Dataset {
         self.fields.iter().map(|(name, _)| *name).collect()
     }
 
+    /// The rows of a frame, failing with [`Rejected`] when they do not satisfy the dataset's
+    /// check.
     pub(crate) fn read<'a>(&self, frame: &'a Frame) -> Result<Rows<'a>> {
         let rows = rows::read(frame, self.fields)?;
         if let Some(check) = self.check {
-            check(&rows)?;
+            check(&rows).map_err(|e| anyhow::Error::new(Rejected(format!("{e:#}"))))?;
         }
         Ok(rows)
     }
@@ -1109,6 +1117,56 @@ fn transaction_lists(rows: &Rows<'_>) -> Result<()> {
     Ok(())
 }
 
+/// A block numbers its logs from 0 with no gaps or repeats.
+fn block_log_indexes(rows: &Rows<'_>) -> Result<()> {
+    let mut blocks: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for r in rows.iter() {
+        blocks
+            .entry(r.u("block_number"))
+            .or_default()
+            .push(r.u("log_index"));
+    }
+    for (block, mut indexes) in blocks {
+        indexes.sort_unstable();
+        if let Some((expected, found)) = (0u64..).zip(indexes).find(|(expected, found)| expected != found) {
+            anyhow::bail!(
+                "block {block} has log index {found} where {expected} belongs, so its logs are not \
+                 the block's own"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A block's transfers are some of its logs, so no two share a log index, and a later
+/// transaction's come after an earlier one's.
+fn transfer_log_order(rows: &Rows<'_>) -> Result<()> {
+    let mut blocks: BTreeMap<u64, Vec<(u64, u64)>> = BTreeMap::new();
+    for r in rows.iter() {
+        blocks
+            .entry(r.u("block_number"))
+            .or_default()
+            .push((r.u("log_index"), r.u("transaction_index")));
+    }
+    for (block, mut logs) in blocks {
+        logs.sort_unstable();
+        for ((index, transaction), (next_index, next_transaction)) in logs.iter().zip(logs.iter().skip(1)) {
+            if next_index == index {
+                anyhow::bail!(
+                    "block {block} has log index {index} in transactions {transaction} and {next_transaction}"
+                );
+            }
+            if next_transaction < transaction {
+                anyhow::bail!(
+                    "block {block} has log index {next_index} in transaction {next_transaction}, after log \
+                     index {index} in transaction {transaction}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_entries(hash: &str, name: &str, hex: &str, width: usize, expected: usize) -> Result<()> {
     let digits = hex.strip_prefix("0x").unwrap_or(hex).len();
     if digits != expected * width * 2 {
@@ -1232,7 +1290,12 @@ fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::rows::Col, *};
+    use cryo_freeze::polars::prelude::{NamedFrom, Series};
+
+    use super::{
+        super::rows::{Col, tests::frame},
+        *,
+    };
 
     fn rows<'a>(columns: Vec<(&'static str, Col<'a>)>) -> Rows<'a> {
         let len = columns
@@ -1697,6 +1760,91 @@ mod tests {
             err.contains("transaction 0xbeef has 64 hex digits of access_list_storage_keys"),
             "{err}"
         );
+    }
+
+    fn column(name: &str, values: &[u32]) -> Series {
+        Series::new(name.into(), values)
+    }
+
+    #[test]
+    fn logs_numbered_from_zero_in_each_block_are_accepted_in_any_order() {
+        let frame = frame(vec![
+            column("block_number", &[8, 7, 7, 8, 7]),
+            column("log_index", &[1, 2, 0, 0, 1]),
+        ]);
+
+        dataset("logs").read(&frame).unwrap();
+    }
+
+    #[test]
+    fn logs_that_repeat_or_skip_an_index_of_their_block_are_rejected() {
+        let repeated = frame(vec![
+            column("block_number", &[7, 7, 7, 8]),
+            column("log_index", &[0, 1, 1, 0]),
+        ]);
+        let err = dataset("logs").read(&repeated).err().unwrap();
+        assert!(err.downcast_ref::<Rejected>().is_some(), "{err}");
+        assert!(
+            err.to_string()
+                .contains("block 7 has log index 1 where 2 belongs"),
+            "{err}"
+        );
+
+        let skipped = frame(vec![
+            column("block_number", &[7, 8, 8]),
+            column("log_index", &[0, 0, 2]),
+        ]);
+        let err = dataset("logs").read(&skipped).err().unwrap();
+        assert!(
+            err.to_string()
+                .contains("block 8 has log index 2 where 1 belongs"),
+            "{err}"
+        );
+    }
+
+    // A block's transfers are only some of its logs, so gaps between their indexes are expected.
+    #[test]
+    fn transfers_in_log_order_are_accepted_with_gaps() {
+        for name in ["erc20_transfers", "erc721_transfers"] {
+            let frame = frame(vec![
+                column("block_number", &[7, 7, 7, 8]),
+                column("transaction_index", &[4, 1, 1, 0]),
+                column("log_index", &[9, 5, 2, 3]),
+            ]);
+
+            dataset(name).read(&frame).unwrap();
+        }
+    }
+
+    #[test]
+    fn transfers_that_share_a_log_index_or_run_against_transaction_order_are_rejected() {
+        for name in ["erc20_transfers", "erc721_transfers"] {
+            let shared = frame(vec![
+                column("block_number", &[7, 7, 7]),
+                column("transaction_index", &[1, 270, 271]),
+                column("log_index", &[3, 3, 4]),
+            ]);
+            let err = dataset(name).read(&shared).err().unwrap();
+            assert!(err.downcast_ref::<Rejected>().is_some(), "{name}: {err}");
+            assert!(
+                err.to_string()
+                    .contains("block 7 has log index 3 in transactions 1 and 270"),
+                "{name}: {err}"
+            );
+
+            let reordered = frame(vec![
+                column("block_number", &[7, 7]),
+                column("transaction_index", &[2, 274]),
+                column("log_index", &[7, 4]),
+            ]);
+            let err = dataset(name).read(&reordered).err().unwrap();
+            assert!(
+                err.to_string().contains(
+                    "block 7 has log index 7 in transaction 2, after log index 4 in transaction 274"
+                ),
+                "{name}: {err}"
+            );
+        }
     }
 
     #[test]

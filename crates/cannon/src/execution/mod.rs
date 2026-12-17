@@ -88,6 +88,17 @@ static OVERSIZED_BLOCKS: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
     )
 });
 
+/// One per collection whose rows failed their dataset's check, which is a node answering with
+/// rows that cannot be the blocks' own. The range is retried like any failure, and this counter is
+/// what tells such an answer apart from the others `xatu_cannon_failed_steps_total` counts.
+static REJECTED_RANGES: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
+    xatu_common::metrics::counter_vec(
+        "xatu_cannon_execution_rejected_ranges_total",
+        "Block ranges whose rows from the execution node failed the dataset's check, which are retried",
+        &["cannon_type", "network", "direction"],
+    )
+});
+
 /// The range the node last reported it cannot serve, so a repeated report can be told from a
 /// first one. See `step` for why only a repeat is acted on.
 struct Unavailable {
@@ -430,8 +441,21 @@ impl ExecutionDeriver {
             },
         ))
         .await
-        .context("row mapping task failed")?
-        .with_context(|| format!("failed to read the cryo {} columns", dataset.label))?;
+        .context("row mapping task failed")?;
+        if payloads
+            .as_ref()
+            .is_err_and(|e| e.downcast_ref::<datasets::Rejected>().is_some())
+        {
+            REJECTED_RANGES
+                .with_label_values(&[
+                    self.cannon_type().as_str_name(),
+                    self.ctx.beacon.network_name(),
+                    position.direction.as_str(),
+                ])
+                .inc();
+        }
+        let payloads =
+            payloads.with_context(|| format!("failed to read the cryo {} columns", dataset.label))?;
         let name = dataset.event_name;
         Ok(payloads
             .into_iter()
@@ -644,6 +668,54 @@ mod tests {
         deriver.step(&output, position).await.unwrap();
 
         assert_eq!(counted() - before, 0.0);
+    }
+
+    // A node that answers with logs that cannot be the block's own fails the range, and says so on
+    // a counter of its own rather than only among the deriver's other failures.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_range_whose_logs_are_not_the_blocks_own_is_counted_and_not_sent() {
+        let typ = CannonType::ExecutionCanonicalLogs;
+        let node = cryo::tests::stub_node(1_000, |block| {
+            let log = |transaction: u64| {
+                serde_json::json!({
+                    "address": format!("0x{}", "11".repeat(20)),
+                    "topics": [format!("0x{}", "22".repeat(32))],
+                    "data": "0x",
+                    "blockHash": format!("0x{block:064x}"),
+                    "blockNumber": format!("{block:#x}"),
+                    "transactionHash": format!("0x{transaction:064x}"),
+                    "transactionIndex": format!("{transaction:#x}"),
+                    "logIndex": "0x0",
+                    "removed": false,
+                })
+            };
+            serde_json::json!([log(0), log(1)])
+        })
+        .await;
+        let store = iterator::tests::Store::new(None);
+        let deriver = deriver(typ, &node, &store).await;
+        let position = Position {
+            from: 5,
+            to: 5,
+            direction: Direction::Head,
+        };
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "test".into());
+        let rejected = || {
+            REJECTED_RANGES
+                .with_label_values(&[typ.as_str_name(), deriver.ctx.beacon.network_name(), "head"])
+                .get()
+        };
+        let before = rejected();
+
+        let err = deriver.step(&output, position).await.unwrap_err();
+
+        assert!(
+            format!("{err:#}").contains("block 5 has log index 0 where 1 belongs"),
+            "{err:#}"
+        );
+        assert_eq!(rejected() - before, 1.0);
+        assert!(recorder.0.lock().unwrap().is_empty());
     }
 
     #[derive(Default)]

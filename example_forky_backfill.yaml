@@ -19,11 +19,17 @@ store:
 # from: "2023-04-01T00:00:00Z"
 to: "2026-12-18T00:00:00Z"
 
-prefixConcurrency: 4
-objectConcurrency: 32
+prefixConcurrency: 2
+objectConcurrency: 16
+# Forky's bucket also serves the live Forky; Spaces allows 800 requests per
+# second per bucket.
+maxRequestsPerSecond: 100
 
+# A non-replicated scratch copy of the table on one host; see
+# docs/forky-backfill.md for creating it and copying it over by month.
 outputs:
   - name: clickhouse
     type: clickhouse
     config:
-      dsn: clickhouse://default:password@localhost:9000/default
+      dsn: clickhouse://default:password@localhost:9000/forky_backfill
+      failOnMissingTables: false

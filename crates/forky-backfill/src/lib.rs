@@ -55,6 +55,8 @@ pub struct Config {
     pub prefix_concurrency: usize,
     /// Frames fetched at once per prefix.
     pub object_concurrency: usize,
+    /// Most S3 requests, lists and gets together, sent per second.
+    pub max_requests_per_second: u32,
     pub outputs: Vec<xatu_common::output::Config>,
 }
 
@@ -67,8 +69,9 @@ impl Default for Config {
             prefixes: (0..=255u8).map(|b| format!("{b:02x}")).collect(),
             from: None,
             to: None,
-            prefix_concurrency: 4,
-            object_concurrency: 32,
+            prefix_concurrency: 2,
+            object_concurrency: 16,
+            max_requests_per_second: 100,
             outputs: Vec::new(),
         }
     }
@@ -95,8 +98,8 @@ impl Config {
         if self.prefixes.is_empty() {
             bail!("at least one prefix is required");
         }
-        if self.prefix_concurrency == 0 || self.object_concurrency == 0 {
-            bail!("prefixConcurrency and objectConcurrency must be at least 1");
+        if self.prefix_concurrency == 0 || self.object_concurrency == 0 || self.max_requests_per_second == 0 {
+            bail!("prefixConcurrency, objectConcurrency and maxRequestsPerSecond must be at least 1");
         }
         let Some(to) = self.to else {
             bail!(
@@ -160,8 +163,33 @@ impl Counts {
     }
 }
 
+struct Pacer {
+    interval: std::time::Duration,
+    next: tokio::sync::Mutex<tokio::time::Instant>,
+}
+
+impl Pacer {
+    fn new(per_second: u32) -> Self {
+        Self {
+            interval: std::time::Duration::from_secs(1) / per_second,
+            next: tokio::sync::Mutex::new(tokio::time::Instant::now()),
+        }
+    }
+
+    async fn wait(&self) {
+        let at = {
+            let mut next = self.next.lock().await;
+            let at = (*next).max(tokio::time::Instant::now());
+            *next = at + self.interval;
+            at
+        };
+        tokio::time::sleep_until(at).await;
+    }
+}
+
 struct Backfill {
     cfg: Config,
+    pacer: Pacer,
     chain: Chain,
     store: AmazonS3,
     frames_dir: Path,
@@ -172,6 +200,7 @@ struct Backfill {
 
 impl Backfill {
     async fn read(&self, key: &Path) -> Result<Option<Event>> {
+        self.pacer.wait().await;
         let bytes = self.store.get(key).await?.bytes().await?;
         let converted = frame::decode(&bytes, &self.chain)?;
         if !self.cfg.in_range(converted.fetched_at) {
@@ -192,12 +221,25 @@ impl Backfill {
         let key_prefix = format!("{}/{prefix}", self.frames_dir);
         let counts = Counts::default();
         let mut page_token = None;
+        let mut last_key: Option<Path> = None;
         loop {
             let opts = PaginatedListOptions {
                 page_token,
                 ..PaginatedListOptions::default()
             };
+            self.pacer.wait().await;
             let page = self.store.list_paginated(Some(&key_prefix), opts).await?;
+            if let (Some(last), Some(first)) = (&last_key, page.result.objects.first())
+                && first.location <= *last
+            {
+                bail!(
+                    "listing {key_prefix} did not advance: a page started at {} after a page that ended at {last}",
+                    first.location
+                );
+            }
+            if let Some(last) = page.result.objects.last() {
+                last_key = Some(last.location.clone());
+            }
             let mut keys = Vec::new();
             for m in page.result.objects {
                 if !m.location.as_ref().ends_with(".json.gz") {
@@ -287,6 +329,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let frames_dir = Path::from(format!("{}/frames", cfg.store.key_prefix.trim_matches('/')));
     let backfill = Backfill {
         store: store(&cfg.store)?,
+        pacer: Pacer::new(cfg.max_requests_per_second),
         frames_dir,
         chain,
         sinks,

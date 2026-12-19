@@ -5,9 +5,12 @@ use std::{
 };
 
 use anyhow::{Result, anyhow, bail};
-use eth2::types::{CommitteeData, ProposerData, StateId};
+use eth2::types::{CommitteeData, StateId};
 use types::Epoch;
-use xatu_ethereum::wallclock::Wallclock;
+use xatu_ethereum::{
+    beacon::{ProposerDuty, proposer_duties},
+    wallclock::Wallclock,
+};
 
 use super::{Backoff, BeaconNode};
 
@@ -36,7 +39,7 @@ impl EpochCommittees {
 
 pub(crate) enum DutyUpdate {
     Committees(u64, Arc<EpochCommittees>),
-    Proposers(Arc<Vec<ProposerData>>),
+    Proposers(Arc<Vec<ProposerDuty>>),
 }
 
 pub(super) type Duties<V> = moka::sync::Cache<u64, Arc<V>>;
@@ -271,15 +274,11 @@ impl BeaconNode {
             epoch,
             "Fetching proposer duties"
         );
-        let rsp = self
-            .client
-            .get_validator_duties_proposer(Epoch::new(epoch))
-            .await
-            .map_err(|e| {
-                tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties");
-                anyhow!(e)
-            })?;
-        let duties = Arc::new(rsp.data);
+        let duties = proposer_duties(&self.client, epoch).await.map_err(|e| {
+            tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties");
+            anyhow!(e)
+        })?;
+        let duties = Arc::new(duties);
         self.proposers.insert(epoch, duties.clone());
         if announce {
             let _ = self.duty_tx.send(DutyUpdate::Proposers(duties));
@@ -293,7 +292,7 @@ impl BeaconNode {
             .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))
     }
 
-    pub(crate) fn proposer_duties(&self, epoch: u64) -> Result<Arc<Vec<ProposerData>>> {
+    pub(crate) fn proposer_duties(&self, epoch: u64) -> Result<Arc<Vec<ProposerDuty>>> {
         self.proposers
             .get(&epoch)
             .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))

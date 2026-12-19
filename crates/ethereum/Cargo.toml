@@ -40,7 +40,7 @@ tree_hash = { workspace = true, optional = true }
 tree_hash_derive = { workspace = true, optional = true }
 
 [features]
-beacon = ["dep:eth2", "dep:sensitive_url"]
+beacon = ["dep:eth2", "dep:sensitive_url", "dep:ethereum_serde_utils"]
 beacon-block = [
     "dep:types",
     "dep:bls",

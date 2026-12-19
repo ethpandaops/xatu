@@ -38,13 +38,21 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
                 "/eth/v1/validator/duties/proposer/{epoch}",
                 get(|Path(epoch): Path<u64>| async move {
                     let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-                        .map(|slot| json!({"pubkey": format!("0x{}", "aa".repeat(48)), "validator_index": slot.to_string(), "slot": slot.to_string()}))
+                        .map(|slot| json!({"pubkey": mock_proposer_pubkey(slot), "validator_index": slot.to_string(), "slot": slot.to_string()}))
                         .collect();
                     Json(json!({"dependent_root": format!("0x{}", "22".repeat(32)), "execution_optimistic": false, "data": data}))
                 }),
             )
     )
     .await
+}
+
+pub(crate) fn mock_proposer_pubkey(slot: u64) -> String {
+    if slot.is_multiple_of(2) {
+        format!("0x{}", "ab".repeat(40))
+    } else {
+        format!("0x{}", "cd".repeat(48))
+    }
 }
 
 async fn serve(app: Router) -> String {
@@ -212,8 +220,7 @@ async fn an_epoch_reached_during_a_stall_still_fetches_its_duties() {
     let fetched = tokio::time::timeout(Duration::from_secs(2), async {
         while let Some(update) = duties.recv().await {
             if let DutyUpdate::Proposers(d) = update
-                && d.first()
-                    .is_some_and(|d| w.epoch_of_slot(d.slot.as_u64()) == epoch)
+                && d.first().is_some_and(|d| w.epoch_of_slot(d.slot) == epoch)
             {
                 return true;
             }
@@ -284,8 +291,7 @@ async fn duties_are_ready_when_the_node_has_no_committees_endpoint() {
 
 #[tokio::test]
 async fn proposer_duties_keep_the_keys_the_node_reports() {
-    let xmss =
-        "0x0000000000000000FCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C590123456789ABCDEF";
+    let xmss = "0xFCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C590123456789ABCDEF";
     let bls =
         "0x93247f2209abcacf57b75a51dafae777f9dd38bc7053d1af526f220a7489a6d3a2753e5f3e8b1cfe39b56f43611df74a";
     let app = mock_routes(genesis_an_hour_ago()).route(
@@ -304,7 +310,7 @@ async fn proposer_duties_keep_the_keys_the_node_reports() {
         .proposer_duties(7)
         .unwrap()
         .iter()
-        .map(|d| (d.slot.as_u64(), d.validator_index, hex0x(&d.pubkey.serialize())))
+        .map(|d| (d.slot, d.validator_index, hex0x(&d.pubkey)))
         .collect();
     assert_eq!(
         duties,

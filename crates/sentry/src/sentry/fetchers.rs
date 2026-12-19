@@ -31,6 +31,7 @@ use crate::{
     events::{Converted, Stamp, root},
 };
 use xatu_common::{bytes::hex0x, ntp};
+use xatu_ethereum::beacon::ProposerDuty;
 
 const BLOCK_FETCH_ATTEMPTS: u32 = 3;
 
@@ -243,18 +244,18 @@ impl Sentry {
         }
     }
 
-    pub(super) async fn emit_proposer_duties(&self, duties: &[eth2::types::ProposerData]) {
+    pub(super) async fn emit_proposer_duties(&self, duties: &[ProposerDuty]) {
         let stamp = Stamp::uncorrected(SystemTime::now());
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
         for duty in duties {
-            let slot = duty.slot.as_u64();
+            let slot = duty.slot;
             let c = Converted {
                 name: Name::BeaconApiEthV1ProposerDuty,
                 data: Data::EthV1ProposerDuty(ev1::ProposerDuty {
                     slot: Some(UInt64Value { value: slot }),
-                    pubkey: hex0x(&duty.pubkey.serialize()),
+                    pubkey: hex0x(&duty.pubkey),
                     validator_index: Some(UInt64Value {
                         value: duty.validator_index,
                     }),

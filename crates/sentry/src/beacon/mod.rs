@@ -13,10 +13,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use eth2::{
-    BeaconNodeHttpClient,
-    types::{GenesisData, ProposerData},
-};
+use eth2::{BeaconNodeHttpClient, types::GenesisData};
 use parking_lot::RwLock;
 use serde::de::DeserializeOwned;
 use sha2::Digest;
@@ -26,7 +23,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use crate::config::EthereumConfig;
 use xatu_common::duration;
 use xatu_ethereum::{
-    beacon::{self as eth_beacon, ChainConfig, add_fork_aliases, error, spec_u64},
+    beacon::{self as eth_beacon, ChainConfig, ProposerDuty, add_fork_aliases, error, spec_u64},
     wallclock::{Clock, Wallclock},
 };
 
@@ -127,7 +124,7 @@ pub(crate) struct BeaconNode {
     proposers_enabled: bool,
     committees_unsupported: AtomicBool,
     committees: Duties<EpochCommittees>,
-    proposers: Duties<Vec<ProposerData>>,
+    proposers: Duties<Vec<ProposerDuty>>,
     committee_lock: Mutex<()>,
     proposer_lock: Mutex<()>,
     last_sync_state: AtomicBool,

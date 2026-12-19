@@ -143,6 +143,37 @@ impl ChainConfig {
     }
 }
 
+/// A proposer duty of `GET /eth/v1/validator/duties/proposer/{epoch}`, with the key the beacon
+/// node serves: a 48-byte BLS key, or the 40-byte XMSS key of a PQ validator.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct ProposerDuty {
+    #[serde(with = "serde_utils::hex_vec")]
+    pub pubkey: Vec<u8>,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub validator_index: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub slot: u64,
+}
+
+#[derive(serde::Deserialize)]
+struct ProposerDuties {
+    data: Vec<ProposerDuty>,
+}
+
+/// The proposer duties of `epoch`.
+pub async fn proposer_duties(
+    client: &BeaconNodeHttpClient,
+    epoch: u64,
+) -> Result<Vec<ProposerDuty>, eth2::Error> {
+    let url = endpoint(
+        client,
+        &["eth", "v1", "validator", "duties", "proposer", &epoch.to_string()],
+    )
+    .ok_or_else(|| eth2::Error::InvalidUrl(client.server().clone()))?;
+    let duties: ProposerDuties = client.get_response(url, |b| b).await?.json().await?;
+    Ok(duties.data)
+}
+
 /// The chain id and name of the known network with this genesis validators root.
 pub fn known_network(genesis_validators_root: Hash256) -> Option<(u64, &'static str)> {
     crate::networks::from_genesis_root(&format!("{genesis_validators_root:?}"))

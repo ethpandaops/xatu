@@ -467,7 +467,9 @@ mod tests {
         let mut emitted: HashMap<u64, usize> = HashMap::new();
         for event in recorder.0.lock().iter() {
             if let Some(Data::EthV1ProposerDuty(d)) = &event.data {
-                *emitted.entry(d.slot.unwrap().value).or_default() += 1;
+                let slot = d.slot.unwrap().value;
+                assert_eq!(d.pubkey, crate::beacon::tests::mock_proposer_pubkey(slot));
+                *emitted.entry(slot).or_default() += 1;
             }
         }
         let current: Vec<_> = emitted

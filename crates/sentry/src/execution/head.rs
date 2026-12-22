@@ -390,10 +390,10 @@ impl Worker {
             .blocks
             .with_label_values(&[self.network.as_str(), served])
             .inc();
-        vecs()
-            .latest
-            .with_label_values(&[self.network.as_str()])
-            .set(number as f64);
+        let latest = vecs().latest.with_label_values(&[self.network.as_str()]);
+        if number as f64 > latest.get() {
+            latest.set(number as f64);
+        }
         self.sentry.add_event_stream_events("execution_head", 1);
         Ok(true)
     }

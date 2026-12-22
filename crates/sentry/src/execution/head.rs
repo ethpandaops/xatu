@@ -154,9 +154,9 @@ impl Redeliveries {
 /// Names the outputs that take head events but ship them async. Such an output reports an event
 /// accepted once it is queued, so a block it then fails to export is not sent again.
 pub(crate) fn async_head_outputs(outputs: &[output::Config]) -> Vec<String> {
-    let head = DecoratedEvent {
+    let head = |name: Name| DecoratedEvent {
         event: Some(Event {
-            name: Name::ExecutionHeadBlock as i32,
+            name: name as i32,
             ..Event::default()
         }),
         meta: Some(Meta {
@@ -168,13 +168,22 @@ pub(crate) fn async_head_outputs(outputs: &[output::Config]) -> Vec<String> {
         }),
         ..DecoratedEvent::default()
     };
+    let events = [
+        Name::ExecutionHeadBlock,
+        Name::ExecutionHeadTransaction,
+        Name::ExecutionHeadReceipts,
+        Name::ExecutionHeadLogs,
+    ]
+    .map(head);
     outputs
         .iter()
         .filter(|o| o.shipping_method != Some(ShippingMethod::Sync))
         .filter(|o| {
-            EventFilter::new(&o.filter)
-                .and_then(|f| f.should_be_dropped(&head))
-                .is_ok_and(|dropped| !dropped)
+            EventFilter::new(&o.filter).is_ok_and(|f| {
+                events
+                    .iter()
+                    .any(|e| f.should_be_dropped(e).is_ok_and(|dropped| !dropped))
+            })
         })
         .map(|o| o.name.clone())
         .collect()
@@ -813,9 +822,21 @@ mod tests {
                 Some(ShippingMethod::Async),
                 "eventNames: [EXECUTION_HEAD_BLOCK]",
             ),
-            output("general", None, "excludeEventNames: [EXECUTION_HEAD_BLOCK]"),
+            output(
+                "partly-excluded",
+                None,
+                "excludeEventNames: [EXECUTION_HEAD_BLOCK]",
+            ),
+            output(
+                "general",
+                None,
+                "excludeEventNames: [EXECUTION_HEAD_BLOCK, EXECUTION_HEAD_TRANSACTION, EXECUTION_HEAD_RECEIPTS, EXECUTION_HEAD_LOGS]",
+            ),
             output("beacon-only", None, "eventNames: [BEACON_API_ETH_V1_EVENTS_HEAD]"),
         ];
-        assert_eq!(async_head_outputs(&outputs), vec!["default-async", "head-async"]);
+        assert_eq!(
+            async_head_outputs(&outputs),
+            vec!["default-async", "head-async", "partly-excluded"]
+        );
     }
 }

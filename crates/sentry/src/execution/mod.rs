@@ -32,6 +32,7 @@ use xatu_proto::{
     },
 };
 
+pub(crate) use self::head::async_head_outputs;
 use self::{
     client::Client,
     head::HeadCollector,

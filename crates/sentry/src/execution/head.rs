@@ -11,7 +11,13 @@ use parking_lot::Mutex;
 use prometheus::{CounterVec, GaugeVec};
 use tokio::{sync::mpsc, time::Instant};
 use tokio_util::sync::CancellationToken;
-use xatu_common::metrics::{counter_vec, gauge_vec};
+use xatu_common::{
+    filter::EventFilter,
+    metrics::{counter_vec, gauge_vec},
+    output,
+    processor::ShippingMethod,
+};
+use xatu_proto::xatu::{ClientMeta, DecoratedEvent, Event, Meta, ModuleName, event::Name};
 
 use super::{
     client::Client,
@@ -93,7 +99,6 @@ impl Sent {
     }
 }
 
-/// A block whose events an output did not accept, to send again from `due`.
 struct Undelivered {
     hash: B256,
     attempts: u32,
@@ -102,11 +107,10 @@ struct Undelivered {
 
 enum Queued {
     Again,
-    DroppingOldest,
+    DroppingOldest(B256),
     Exhausted,
 }
 
-/// Blocks to send again, at most [`UNDELIVERED`], oldest dropped first.
 #[derive(Default)]
 struct Redeliveries {
     queue: VecDeque<Undelivered>,
@@ -126,7 +130,6 @@ impl Redeliveries {
         self.queue.remove(i)
     }
 
-    /// Queues the block after its `attempts`th failed delivery, unless it has used every attempt.
     fn push(&mut self, hash: B256, attempts: u32, first_wait: Duration) -> Queued {
         if attempts >= DELIVERY_ATTEMPTS {
             return Queued::Exhausted;
@@ -134,18 +137,47 @@ impl Redeliveries {
         let wait = first_wait
             .saturating_mul(1u32.checked_shl(attempts - 1).unwrap_or(u32::MAX))
             .min(MAX_REDELIVER_AFTER.max(first_wait));
-        let dropped = self.queue.len() >= UNDELIVERED && self.queue.pop_front().is_some();
+        let dropped = if self.queue.len() >= UNDELIVERED {
+            self.queue.pop_front()
+        } else {
+            None
+        };
         self.queue.push_back(Undelivered {
             hash,
             attempts,
             due: Instant::now() + wait,
         });
-        if dropped {
-            Queued::DroppingOldest
-        } else {
-            Queued::Again
-        }
+        dropped.map_or(Queued::Again, |u| Queued::DroppingOldest(u.hash))
     }
+}
+
+/// Names the outputs that take head events but ship them async. Such an output reports an event
+/// accepted once it is queued, so a block it then fails to export is not sent again.
+pub(crate) fn async_head_outputs(outputs: &[output::Config]) -> Vec<String> {
+    let head = DecoratedEvent {
+        event: Some(Event {
+            name: Name::ExecutionHeadBlock as i32,
+            ..Event::default()
+        }),
+        meta: Some(Meta {
+            client: Some(ClientMeta {
+                module_name: ModuleName::Sentry as i32,
+                ..ClientMeta::default()
+            }),
+            ..Meta::default()
+        }),
+        ..DecoratedEvent::default()
+    };
+    outputs
+        .iter()
+        .filter(|o| o.shipping_method != Some(ShippingMethod::Sync))
+        .filter(|o| {
+            EventFilter::new(&o.filter)
+                .and_then(|f| f.should_be_dropped(&head))
+                .is_ok_and(|dropped| !dropped)
+        })
+        .map(|o| o.name.clone())
+        .collect()
 }
 
 /// Collects execution blocks by hash as the beacon node sees their payloads, and sends their
@@ -257,7 +289,6 @@ impl Worker {
             .inc();
     }
 
-    /// Sends the next block that is due again, or queues it for another attempt.
     async fn redeliver(&self) {
         let Some(u) = self.redeliveries.lock().take_due(Instant::now()) else {
             return;
@@ -265,30 +296,43 @@ impl Worker {
         if self.sent.lock().contains(&u.hash) {
             return;
         }
-        let delivered = match self.sentry.execution.client(&self.sentry).await {
-            Ok(client) => match fetch_block(&client, u.hash, true, 1).await {
-                Ok(block) => self.send(&client, block).await.unwrap_or(false),
-                Err(_) => false,
-            },
-            Err(_) => false,
+        let attempts = u.attempts + 1;
+        let block = match self.sentry.execution.client(&self.sentry).await {
+            Ok(client) => fetch_block(&client, u.hash, true, 1).await.map(|b| (client, b)),
+            Err(e) => Err(e),
         };
-        if !delivered {
-            self.undelivered(u.hash, u.attempts + 1);
+        let Ok((client, block)) = block else {
+            self.fail("redelivery_fetch");
+            self.retry_later(u.hash, attempts);
+            return;
+        };
+        if !self.send(&client, block).await.unwrap_or(false) {
+            self.undelivered(u.hash, attempts);
         }
     }
 
     fn undelivered(&self, hash: B256, attempts: u32) {
         self.fail("undelivered");
-        match self
+        self.retry_later(hash, attempts);
+    }
+
+    /// A block given up on counts as sent, so a later walk stops at it instead of queueing it
+    /// again with fresh attempts.
+    fn retry_later(&self, hash: B256, attempts: u32) {
+        let queued = self
             .redeliveries
             .lock()
-            .push(hash, attempts, self.redeliver_after)
-        {
+            .push(hash, attempts, self.redeliver_after);
+        match queued {
             Queued::Again => {}
-            Queued::DroppingOldest => self.fail("redelivery_dropped"),
+            Queued::DroppingOldest(dropped) => {
+                self.fail("redelivery_dropped");
+                self.sent.lock().insert(dropped);
+            }
             Queued::Exhausted => {
                 self.fail("redelivery_exhausted");
-                tracing::warn!(module = "sentry", component = COMPONENT, attempts, block_hash = %format!("{hash:#x}"), "Giving up on an execution block the outputs did not accept");
+                self.sent.lock().insert(hash);
+                tracing::warn!(module = "sentry", component = COMPONENT, attempts, block_hash = %format!("{hash:#x}"), "Giving up on sending an execution block again");
             }
         }
     }
@@ -349,8 +393,8 @@ impl Worker {
         None
     }
 
-    /// Sends the block's events and marks it sent. Returns false, leaving it unmarked, when an
-    /// output did not accept one of them; the rest are not sent, as the block goes again whole.
+    /// Every event is sent even after one is refused, so an output that always refuses one kind
+    /// of event does not cost the others. The block only counts as sent when all were accepted.
     async fn send(&self, client: &Client, block: Block) -> Result<bool> {
         let hash = block.header.hash;
         let number = block.header.inner.number;
@@ -365,6 +409,7 @@ impl Worker {
         };
         let drift = self.sentry.drift_ms();
         let now = shift(SystemTime::now(), drift);
+        let mut all_accepted = true;
         for (name, data) in rows.events(CHUNK_BYTES) {
             let event = name.as_str_name();
             let c = Converted {
@@ -378,12 +423,16 @@ impl Worker {
                 .await
                 .inspect_err(|_| self.fail("not_synced"))?;
             if !accepted {
-                return Ok(false);
+                all_accepted = false;
+                continue;
             }
             vecs()
                 .events
                 .with_label_values(&[self.network.as_str(), event])
                 .inc();
+        }
+        if !all_accepted {
+            return Ok(false);
         }
         self.sent.lock().insert(hash);
         vecs()
@@ -417,7 +466,7 @@ struct Node<'a> {
 
 impl Ancestry for Node<'_> {
     fn sent(&self, hash: &B256) -> bool {
-        self.worker.sent.lock().contains(hash)
+        self.worker.sent.lock().contains(hash) || self.worker.redeliveries.lock().contains(hash)
     }
 
     async fn link(&mut self, hash: B256, attempts: usize) -> Result<Link> {
@@ -659,7 +708,7 @@ mod tests {
     }
 
     #[async_trait::async_trait]
-    impl xatu_common::output::Sink for Flaky {
+    impl output::Sink for Flaky {
         async fn start(&self) -> Result<()> {
             Ok(())
         }
@@ -672,7 +721,7 @@ mod tests {
         fn name(&self) -> &'static str {
             "flaky"
         }
-        async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
+        async fn handle_new_decorated_events(&self, events: Vec<output::Event>) -> Result<()> {
             for event in events {
                 let name = Name::try_from(event.event.as_ref().unwrap().name).unwrap();
                 if !name.as_str_name().starts_with("EXECUTION_HEAD_") {
@@ -741,5 +790,32 @@ mod tests {
         })
         .await
         .unwrap_or_else(|_| panic!("only {kinds:?} were accepted"));
+    }
+
+    #[test]
+    fn async_outputs_that_take_head_events_are_named() {
+        let output = |name: &str, shipping: Option<ShippingMethod>, filter: &str| output::Config {
+            name: name.to_string(),
+            sink_type: "xatu".to_string(),
+            config: None,
+            filter: serde_yaml::from_str(filter).unwrap(),
+            shipping_method: shipping,
+        };
+        let outputs = [
+            output("default-async", None, "{}"),
+            output(
+                "head-sync",
+                Some(ShippingMethod::Sync),
+                "eventNames: [EXECUTION_HEAD_BLOCK]",
+            ),
+            output(
+                "head-async",
+                Some(ShippingMethod::Async),
+                "eventNames: [EXECUTION_HEAD_BLOCK]",
+            ),
+            output("general", None, "excludeEventNames: [EXECUTION_HEAD_BLOCK]"),
+            output("beacon-only", None, "eventNames: [BEACON_API_ETH_V1_EVENTS_HEAD]"),
+        ];
+        assert_eq!(async_head_outputs(&outputs), vec!["default-async", "head-async"]);
     }
 }

@@ -121,6 +121,16 @@ async fn start(
     let sinks = xatu_common::log_context!(module = "sentry").in_scope(|| {
         xatu_common::output::new_sinks(&config.outputs, xatu_common::processor::ShippingMethod::Async)
     })?;
+    if config.execution.enabled && config.execution.head.enabled {
+        let outputs = execution::async_head_outputs(&config.outputs);
+        if !outputs.is_empty() {
+            tracing::warn!(
+                module = "sentry",
+                outputs = %xatu_common::logging::list(&outputs),
+                "Outputs take execution head events but ship them async, so a block they fail to export is not sent again; set shippingMethod: sync on them"
+            );
+        }
+    }
 
     let mut committees = config.beacon_committees.enabled;
     let attestation_subscribed = config

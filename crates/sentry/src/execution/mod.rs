@@ -120,7 +120,12 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
         return;
     }
     if config.head.enabled {
-        let collector = HeadCollector::start(sentry, &network, sentry.execution.cancel.child_token());
+        let collector = HeadCollector::start(
+            sentry,
+            &network,
+            head::REDELIVER_AFTER,
+            sentry.execution.cancel.child_token(),
+        );
         *sentry.execution.head.lock() = Some(collector);
     }
     for spec in &specs {

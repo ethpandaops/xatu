@@ -691,14 +691,17 @@ mod tests {
     }
 
     /// An execution node serving `blocks` by hash, with the first one's parent finalized, and
-    /// counting the header-only `eth_getBlockByHash` calls per hash.
+    /// counting the header-only `eth_getBlockByHash` calls per hash. A block with
+    /// `"unserved_in_full": n` answers its first `n` full fetches with null.
     async fn node(blocks: Vec<Value>) -> (String, Arc<Mutex<HashMap<String, usize>>>) {
         let headers_served = Arc::new(Mutex::new(HashMap::new()));
+        let full_fetches = Arc::new(Mutex::new(HashMap::<String, u64>::new()));
         let finalized = number(&blocks[0]["block"]) - 1;
         let served = headers_served.clone();
         let rpc = move |axum::Json(req): axum::Json<Value>| {
             let blocks = blocks.clone();
             let served = served.clone();
+            let full_fetches = full_fetches.clone();
             async move {
                 let by_hash = |hash: &Value| {
                     blocks
@@ -721,7 +724,20 @@ mod tests {
                 let result = match req["method"].as_str().unwrap() {
                     "web3_clientVersion" => json!("Geth/test"),
                     "eth_chainId" => json!("0x1"),
-                    "eth_getBlockByHash" if params[1] == json!(true) => by_hash(&params[0])["block"].clone(),
+                    "eth_getBlockByHash" if params[1] == json!(true) => {
+                        let block = by_hash(&params[0]);
+                        let fetches = {
+                            let mut f = full_fetches.lock();
+                            let n = f.entry(params[0].as_str().unwrap().to_string()).or_insert(0);
+                            *n += 1;
+                            *n
+                        };
+                        if fetches <= block["unserved_in_full"].as_u64().unwrap_or(0) {
+                            Value::Null
+                        } else {
+                            block["block"].clone()
+                        }
+                    }
                     "eth_getBlockByHash" => {
                         *served
                             .lock()
@@ -967,6 +983,22 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_block_not_served_in_full_when_first_seen_goes_out_once_the_node_serves_it() {
+        let (mut recorded, _) = recorded_chain();
+        recorded["unserved_in_full"] = json!(1);
+        let hash = hash_of(&recorded);
+        let mut h = Harness::start(
+            vec![recorded],
+            Duration::from_millis(50),
+            Box::new(|_, _, _| true),
+        )
+        .await;
+        h.collector.on_execution_block(hash);
+        h.offered_until(|o| o.name == Name::ExecutionHeadBlock && o.accepted)
+            .await;
+    }
+
     #[test]
     fn async_outputs_that_take_head_events_are_named() {
         let output = |name: &str, shipping: Option<ShippingMethod>, filter: &str| output::Config {
@@ -999,6 +1031,10 @@ mod tests {
                 "excludeEventNames: [EXECUTION_HEAD_BLOCK, EXECUTION_HEAD_TRANSACTION, EXECUTION_HEAD_RECEIPTS, EXECUTION_HEAD_LOGS]",
             ),
             output("beacon-only", None, "eventNames: [BEACON_API_ETH_V1_EVENTS_HEAD]"),
+            output::Config {
+                sink_type: S3_BLOBSTORE.to_string(),
+                ..output("blobstore", None, "{}")
+            },
         ];
         assert_eq!(
             async_head_outputs(&outputs),

@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use xatu_common::{
     filter::EventFilter,
     metrics::{counter_vec, gauge_vec},
-    output,
+    output::{self, s3blobstore::SINK_TYPE as S3_BLOBSTORE},
     processor::ShippingMethod,
 };
 use xatu_proto::xatu::{ClientMeta, DecoratedEvent, Event, Meta, ModuleName, event::Name};
@@ -177,7 +177,7 @@ pub(crate) fn async_head_outputs(outputs: &[output::Config]) -> Vec<String> {
     .map(head);
     outputs
         .iter()
-        .filter(|o| o.shipping_method != Some(ShippingMethod::Sync))
+        .filter(|o| o.shipping_method != Some(ShippingMethod::Sync) && o.sink_type != S3_BLOBSTORE)
         .filter(|o| {
             EventFilter::new(&o.filter).is_ok_and(|f| {
                 events
@@ -365,12 +365,10 @@ impl Worker {
         )
         .await?;
         for hash in chain.into_iter().rev() {
-            if self.redeliveries.lock().contains(&hash) {
-                continue;
-            }
             let Ok(block) = fetch_block(&client, hash, true, 1).await else {
                 self.fail("block");
-                tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Skipping execution block the node no longer serves in full");
+                tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Execution block not served in full, trying it again later");
+                self.retry_later(hash, 1);
                 continue;
             };
             if !self.send(&client, block).await? {
@@ -663,39 +661,78 @@ mod tests {
         assert_eq!(walked(&links, 255, &[], Some(0)).await.len(), MAX_WALK);
     }
 
-    fn recorded_block() -> Value {
+    /// The recorded mainnet block, and an empty block built on it whose header hashes to its own
+    /// hash, so both pass the checks a sent block goes through.
+    fn recorded_chain() -> (Value, Value) {
         let mut raw = String::new();
         flate2::read::GzDecoder::new(&include_bytes!("testdata/head_block_26631768.json.gz")[..])
             .read_to_string(&mut raw)
             .unwrap();
-        serde_json::from_str(&raw).unwrap()
+        let recorded: Value = serde_json::from_str(&raw).unwrap();
+        let parent: Block = serde_json::from_value(recorded["block"].clone()).unwrap();
+        let mut header = parent.header.inner.clone();
+        header.number += 1;
+        header.timestamp += 12;
+        header.parent_hash = parent.header.hash;
+        header.transactions_root = alloy_consensus::EMPTY_ROOT_HASH;
+        header.receipts_root = alloy_consensus::EMPTY_ROOT_HASH;
+        header.logs_bloom = alloy_primitives::Bloom::ZERO;
+        header.gas_used = 0;
+        let mut child = parent.clone();
+        child.header.hash = header.hash_slow();
+        child.header.inner = header;
+        child.transactions = alloy_rpc_types_eth::BlockTransactions::Full(Vec::new());
+        let child = json!({"block": serde_json::to_value(child).unwrap(), "receipts": []});
+        (recorded, child)
     }
 
-    async fn node(recorded: Value) -> String {
+    fn number(block: &Value) -> u64 {
+        u64::from_str_radix(block["number"].as_str().unwrap().trim_start_matches("0x"), 16).unwrap()
+    }
+
+    /// An execution node serving `blocks` by hash, with the first one's parent finalized, and
+    /// counting the header-only `eth_getBlockByHash` calls per hash.
+    async fn node(blocks: Vec<Value>) -> (String, Arc<Mutex<HashMap<String, usize>>>) {
+        let headers_served = Arc::new(Mutex::new(HashMap::new()));
+        let finalized = number(&blocks[0]["block"]) - 1;
+        let served = headers_served.clone();
         let rpc = move |axum::Json(req): axum::Json<Value>| {
-            let recorded = recorded.clone();
+            let blocks = blocks.clone();
+            let served = served.clone();
             async move {
-                let block = &recorded["block"];
-                let mut header = block.clone();
-                header["transactions"] = block["transactions"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|t| t["hash"].clone())
-                    .collect();
+                let by_hash = |hash: &Value| {
+                    blocks
+                        .iter()
+                        .find(|b| b["block"]["hash"] == *hash)
+                        .cloned()
+                        .unwrap_or(Value::Null)
+                };
+                let header_of = |block: &Value| {
+                    let mut header = block.clone();
+                    header["transactions"] = block["transactions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|t| t["hash"].clone())
+                        .collect();
+                    header
+                };
+                let params = &req["params"];
                 let result = match req["method"].as_str().unwrap() {
                     "web3_clientVersion" => json!("Geth/test"),
                     "eth_chainId" => json!("0x1"),
-                    "eth_getBlockByHash" if req["params"][1] == json!(true) => block.clone(),
-                    "eth_getBlockByHash" => header,
-                    "eth_getBlockReceipts" => recorded["receipts"].clone(),
+                    "eth_getBlockByHash" if params[1] == json!(true) => by_hash(&params[0])["block"].clone(),
+                    "eth_getBlockByHash" => {
+                        *served
+                            .lock()
+                            .entry(params[0].as_str().unwrap().to_string())
+                            .or_insert(0) += 1;
+                        header_of(&by_hash(&params[0])["block"])
+                    }
+                    "eth_getBlockReceipts" => by_hash(&params[0])["receipts"].clone(),
                     "eth_getBlockByNumber" => {
-                        let number = u64::from_str_radix(
-                            block["number"].as_str().unwrap().trim_start_matches("0x"),
-                            16,
-                        )
-                        .unwrap();
-                        header["number"] = json!(format!("{:#x}", number - 1));
+                        let mut header = header_of(&blocks[0]["block"]);
+                        header["number"] = json!(format!("{finalized:#x}"));
                         header
                     }
                     other => panic!("unexpected method {other}"),
@@ -707,17 +744,27 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let router = axum::Router::new().route("/", axum::routing::post(rpc));
         tokio::spawn(async move { axum::serve(listener, router).await });
-        format!("http://{addr}")
+        (format!("http://{addr}"), headers_served)
     }
 
-    /// An output that refuses the first `refusals` head events and reports the ones it accepts.
-    struct Flaky {
-        refusals: Mutex<usize>,
-        accepted: mpsc::UnboundedSender<Name>,
+    struct Offered {
+        name: Name,
+        block: u64,
+        accepted: bool,
+    }
+
+    type Accepts = dyn Fn(Name, u64, usize) -> bool + Send + Sync;
+
+    /// An output that accepts a head event when `accepts(name, block, earlier offers of that
+    /// event for that block)` says so, and reports every head event offered to it.
+    struct Scripted {
+        accepts: Box<Accepts>,
+        offers: Mutex<HashMap<(Name, u64), usize>>,
+        offered: mpsc::UnboundedSender<Offered>,
     }
 
     #[async_trait::async_trait]
-    impl output::Sink for Flaky {
+    impl output::Sink for Scripted {
         async fn start(&self) -> Result<()> {
             Ok(())
         }
@@ -725,80 +772,199 @@ mod tests {
             Ok(())
         }
         fn sink_type(&self) -> &'static str {
-            "flaky"
+            "scripted"
         }
         fn name(&self) -> &'static str {
-            "flaky"
+            "scripted"
         }
         async fn handle_new_decorated_events(&self, events: Vec<output::Event>) -> Result<()> {
+            use xatu_proto::xatu::decorated_event::Data;
             for event in events {
+                let block = match &event.data {
+                    Some(Data::ExecutionHeadBlock(b)) => b.block.as_ref().unwrap().block_number,
+                    Some(Data::ExecutionHeadTransaction(t)) => t.block_number,
+                    Some(Data::ExecutionHeadReceipts(r)) => r.block_number,
+                    Some(Data::ExecutionHeadLogs(l)) => l.block_number,
+                    _ => continue,
+                };
                 let name = Name::try_from(event.event.as_ref().unwrap().name).unwrap();
-                if !name.as_str_name().starts_with("EXECUTION_HEAD_") {
-                    continue;
+                let earlier = {
+                    let mut offers = self.offers.lock();
+                    let n = offers.entry((name, block)).or_insert(0);
+                    *n += 1;
+                    *n - 1
+                };
+                let accepted = (self.accepts)(name, block, earlier);
+                let _ = self.offered.send(Offered {
+                    name,
+                    block,
+                    accepted,
+                });
+                if !accepted {
+                    return Err(anyhow!("export timed out after 30s"));
                 }
-                {
-                    let mut refusals = self.refusals.lock();
-                    if *refusals > 0 {
-                        *refusals -= 1;
-                        return Err(anyhow!("export timed out after 30s"));
-                    }
-                }
-                let _ = self.accepted.send(name);
             }
             Ok(())
         }
     }
 
-    #[tokio::test]
-    async fn a_block_an_output_refused_is_sent_again_in_full() {
-        let recorded = recorded_block();
-        let hash: B256 = recorded["block"]["hash"].as_str().unwrap().parse().unwrap();
-        let genesis_time = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
-        let ethereum = EthereumConfig {
-            beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
-            ..Default::default()
-        };
-        let (beacon, _) = crate::beacon::BeaconNode::new(&ethereum, false, false).unwrap();
-        beacon.bootstrap().await;
-        beacon.spawn_pollers();
-        beacon.start_services().await.unwrap();
-        let (accepted, mut rx) = mpsc::unbounded_channel();
-        let sentry = Sentry::new(
-            Config {
-                ethereum,
-                execution: ExecutionConfig {
-                    enabled: true,
-                    rpc_address: node(recorded).await,
+    struct Harness {
+        collector: Arc<HeadCollector>,
+        offered: mpsc::UnboundedReceiver<Offered>,
+        headers_served: Arc<Mutex<HashMap<String, usize>>>,
+        _cancel: tokio_util::sync::DropGuard,
+    }
+
+    impl Harness {
+        async fn start(blocks: Vec<Value>, redeliver_after: Duration, accepts: Box<Accepts>) -> Self {
+            let genesis_time = SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs()
+                - 1000;
+            let ethereum = EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                ..Default::default()
+            };
+            let (beacon, _) = crate::beacon::BeaconNode::new(&ethereum, false, false).unwrap();
+            beacon.bootstrap().await;
+            beacon.spawn_pollers();
+            beacon.start_services().await.unwrap();
+            let (rpc_address, headers_served) = node(blocks).await;
+            let (offered, rx) = mpsc::unbounded_channel();
+            let sentry = Sentry::new(
+                Config {
+                    ethereum,
+                    execution: ExecutionConfig {
+                        enabled: true,
+                        rpc_address,
+                        ..Default::default()
+                    },
                     ..Default::default()
                 },
-                ..Default::default()
-            },
-            String::new(),
-            beacon,
-            vec![Arc::new(Flaky {
-                refusals: Mutex::new(2),
-                accepted,
-            })],
-        );
-        let collector = HeadCollector::start(
-            &sentry,
-            "mainnet",
-            Duration::from_millis(50),
-            CancellationToken::new(),
-        );
-        collector.on_execution_block(hash);
-        let mut kinds = HashSet::new();
-        tokio::time::timeout(Duration::from_secs(20), async {
-            while kinds.len() < 4 {
-                kinds.insert(rx.recv().await.unwrap());
+                String::new(),
+                beacon,
+                vec![Arc::new(Scripted {
+                    accepts,
+                    offers: Mutex::new(HashMap::new()),
+                    offered,
+                })],
+            );
+            let cancel = CancellationToken::new();
+            let collector = HeadCollector::start(&sentry, "mainnet", redeliver_after, cancel.clone());
+            Self {
+                collector,
+                offered: rx,
+                headers_served,
+                _cancel: cancel.drop_guard(),
             }
+        }
+
+        /// Head events offered to the output until one matches `until`.
+        async fn offered_until(&mut self, mut until: impl FnMut(&Offered) -> bool) -> Vec<Offered> {
+            let mut seen = Vec::new();
+            tokio::time::timeout(Duration::from_secs(20), async {
+                loop {
+                    let o = self.offered.recv().await.unwrap();
+                    let done = until(&o);
+                    seen.push(o);
+                    if done {
+                        return;
+                    }
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("timed out after {} offers", seen.len()));
+            seen
+        }
+    }
+
+    fn hash_of(block: &Value) -> B256 {
+        block["block"]["hash"].as_str().unwrap().parse().unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_rest_of_a_block_goes_out_when_an_output_refuses_one_event_and_the_block_goes_again() {
+        let (recorded, _) = recorded_chain();
+        let hash = hash_of(&recorded);
+        let mut h = Harness::start(
+            vec![recorded],
+            Duration::from_millis(50),
+            Box::new(|name, _, earlier| name != Name::ExecutionHeadReceipts || earlier > 0),
+        )
+        .await;
+        h.collector.on_execution_block(hash);
+        let offers = h
+            .offered_until(|o| o.name == Name::ExecutionHeadReceipts && o.accepted)
+            .await;
+        let accepted_first_time: Vec<Name> = offers.iter().filter(|o| o.accepted).map(|o| o.name).collect();
+        for name in [
+            Name::ExecutionHeadTransaction,
+            Name::ExecutionHeadLogs,
+            Name::ExecutionHeadBlock,
+        ] {
+            assert!(
+                accepted_first_time.contains(&name),
+                "{name:?} only went out once the refused receipts were accepted: {accepted_first_time:?}"
+            );
+        }
+        h.offered_until(|o| o.name == Name::ExecutionHeadBlock && o.accepted)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_walk_stops_at_a_block_waiting_to_be_sent_again() {
+        let (parent, child) = recorded_chain();
+        let (parent_hash, child_hash) = (hash_of(&parent), hash_of(&child));
+        let parent_number = number(&parent["block"]);
+        let mut h = Harness::start(
+            vec![parent, child],
+            Duration::from_secs(3600),
+            Box::new(move |_, block, _| block != parent_number),
+        )
+        .await;
+        h.collector.on_execution_block(parent_hash);
+        h.offered_until(|o| o.name == Name::ExecutionHeadBlock && !o.accepted)
+            .await;
+        let walked_before = h.headers_served.lock()[&format!("{parent_hash:#x}")];
+        h.collector.on_execution_block(child_hash);
+        h.offered_until(|o| o.name == Name::ExecutionHeadBlock && o.accepted)
+            .await;
+        assert_eq!(
+            h.headers_served.lock()[&format!("{parent_hash:#x}")],
+            walked_before,
+            "the child's walk went on to the parent waiting in the retry list"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_block_given_up_on_is_not_sent_again_by_a_later_walk() {
+        let (parent, child) = recorded_chain();
+        let (parent_hash, child_hash) = (hash_of(&parent), hash_of(&child));
+        let parent_number = number(&parent["block"]);
+        let mut h = Harness::start(
+            vec![parent, child],
+            Duration::from_millis(1),
+            Box::new(move |_, block, _| block != parent_number),
+        )
+        .await;
+        h.collector.on_execution_block(parent_hash);
+        let mut refusals = 0;
+        h.offered_until(|o| {
+            if o.name == Name::ExecutionHeadBlock {
+                refusals += 1;
+            }
+            refusals == DELIVERY_ATTEMPTS as usize
         })
-        .await
-        .unwrap_or_else(|_| panic!("only {kinds:?} were accepted"));
+        .await;
+        h.collector.on_execution_block(child_hash);
+        let offers = h
+            .offered_until(|o| o.name == Name::ExecutionHeadBlock && o.block != parent_number)
+            .await;
+        assert!(
+            offers.iter().all(|o| o.block != parent_number),
+            "the block given up on went out again"
+        );
     }
 
     #[test]

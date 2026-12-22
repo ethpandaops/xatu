@@ -906,6 +906,40 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 		}
 	}
 
+	// Add filter for column: state_gas
+	if req.StateGas != nil {
+		switch filter := req.StateGas.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("state_gas", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("state_gas", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("state_gas", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("state_gas", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("state_gas", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("state_gas", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("state_gas", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("state_gas", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("state_gas", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("state_gas")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("state_gas")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -931,7 +965,7 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "transaction_hash", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
+		validFields := []string{"updated_date_time", "block_number", "transaction_hash", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input", "state_gas"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -943,7 +977,7 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input", "state_gas"}
 
 	return BuildParameterizedQuery("canonical_execution_transaction_structlog_agg", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -963,7 +997,7 @@ func BuildGetCanonicalExecutionTransactionStructlogAggQuery(req *GetCanonicalExe
 	orderByClause := " ORDER BY meta_network_name, block_number, transaction_hash, call_frame_id, operation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input", "state_gas"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_transaction_structlog_agg", columns, qb, orderByClause, 1, 0, options...)

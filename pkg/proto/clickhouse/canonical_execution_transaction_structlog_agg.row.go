@@ -43,6 +43,7 @@ type CanonicalExecutionTransactionStructlogAggRow struct {
 	PrecompileSuccess *bool `ch:"precompile_success" json:"precompile_success"`
 	PrecompileInputSize *uint32 `ch:"precompile_input_size" json:"precompile_input_size"`
 	PrecompileInput *string `ch:"precompile_input" json:"precompile_input"`
+	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -98,6 +99,9 @@ func (r *CanonicalExecutionTransactionStructlogAggRow) ToProto() *CanonicalExecu
 	}
 	if r.PrecompileInput != nil {
 		p.PrecompileInput = wrapperspb.String(*r.PrecompileInput)
+	}
+	if r.StateGas != nil {
+		p.StateGas = wrapperspb.UInt64(*r.StateGas)
 	}
 	return p
 }

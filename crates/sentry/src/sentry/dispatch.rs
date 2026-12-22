@@ -77,7 +77,8 @@ impl Dispatcher {
         }
     }
 
-    async fn send(&self, event: DecoratedEvent) {
+    /// Hands the event to every output and returns whether every one of them accepted it.
+    async fn send(&self, event: DecoratedEvent) -> bool {
         let network = event
             .meta
             .as_ref()
@@ -95,10 +96,13 @@ impl Dispatcher {
         self.decorated.with_label_values(&[name, &network]).inc();
         self.exported.fetch_add(1, Ordering::Relaxed);
         let event = Arc::new(event);
+        let mut accepted = true;
         for (i, sink) in self.sinks.iter().enumerate() {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
-                && let Some(suppressed) = self.sink_suppress[i].allow()
-            {
+            let Err(e) = sink.handle_new_decorated_event(event.clone()).await else {
+                continue;
+            };
+            accepted = false;
+            if let Some(suppressed) = self.sink_suppress[i].allow() {
                 tracing::error!(
                     module = "sentry",
                     error = %e,
@@ -109,6 +113,7 @@ impl Dispatcher {
                 );
             }
         }
+        accepted
     }
 
     fn stream_counter(&self, topic: &str) -> Arc<AtomicU64> {
@@ -214,6 +219,14 @@ impl Sentry {
         self.beacon.synced()?;
         self.dispatcher.send(event).await;
         Ok(())
+    }
+
+    /// Like [`Sentry::handle`], but returns whether every output accepted the event, so the
+    /// caller can send it again. An output only knows that once the event is exported when it
+    /// ships in sync.
+    pub(crate) async fn deliver(&self, event: DecoratedEvent) -> Result<bool> {
+        self.beacon.synced()?;
+        Ok(self.dispatcher.send(event).await)
     }
 
     pub(super) async fn emit(&self, c: Converted, stamp: Stamp) -> Result<()> {

@@ -9,7 +9,7 @@ use alloy_rpc_types_eth::{Block, TransactionReceipt};
 use anyhow::{Result, anyhow};
 use parking_lot::Mutex;
 use prometheus::{CounterVec, GaugeVec};
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, time::Instant};
 use tokio_util::sync::CancellationToken;
 use xatu_common::metrics::{counter_vec, gauge_vec};
 
@@ -29,6 +29,12 @@ const MAX_WALK: usize = 256;
 const BLOCK_ATTEMPTS: usize = 10;
 const RECEIPT_ATTEMPTS: usize = 3;
 const RETRY: Duration = Duration::from_millis(500);
+const UNDELIVERED: usize = 1024;
+const DELIVERY_ATTEMPTS: u32 = 12;
+/// The wait before the first redelivery of a block an output did not accept. It doubles with
+/// each attempt up to [`MAX_REDELIVER_AFTER`], so the attempts span about 40 minutes.
+pub(super) const REDELIVER_AFTER: Duration = Duration::from_secs(12);
+const MAX_REDELIVER_AFTER: Duration = Duration::from_secs(300);
 
 struct Vecs {
     blocks: CounterVec,
@@ -87,6 +93,61 @@ impl Sent {
     }
 }
 
+/// A block whose events an output did not accept, to send again from `due`.
+struct Undelivered {
+    hash: B256,
+    attempts: u32,
+    due: Instant,
+}
+
+enum Queued {
+    Again,
+    DroppingOldest,
+    Exhausted,
+}
+
+/// Blocks to send again, at most [`UNDELIVERED`], oldest dropped first.
+#[derive(Default)]
+struct Redeliveries {
+    queue: VecDeque<Undelivered>,
+}
+
+impl Redeliveries {
+    fn contains(&self, hash: &B256) -> bool {
+        self.queue.iter().any(|u| u.hash == *hash)
+    }
+
+    fn next_due(&self) -> Option<Instant> {
+        self.queue.iter().map(|u| u.due).min()
+    }
+
+    fn take_due(&mut self, now: Instant) -> Option<Undelivered> {
+        let i = self.queue.iter().position(|u| u.due <= now)?;
+        self.queue.remove(i)
+    }
+
+    /// Queues the block after its `attempts`th failed delivery, unless it has used every attempt.
+    fn push(&mut self, hash: B256, attempts: u32, first_wait: Duration) -> Queued {
+        if attempts >= DELIVERY_ATTEMPTS {
+            return Queued::Exhausted;
+        }
+        let wait = first_wait
+            .saturating_mul(1u32.checked_shl(attempts - 1).unwrap_or(u32::MAX))
+            .min(MAX_REDELIVER_AFTER.max(first_wait));
+        let dropped = self.queue.len() >= UNDELIVERED && self.queue.pop_front().is_some();
+        self.queue.push_back(Undelivered {
+            hash,
+            attempts,
+            due: Instant::now() + wait,
+        });
+        if dropped {
+            Queued::DroppingOldest
+        } else {
+            Queued::Again
+        }
+    }
+}
+
 /// Collects execution blocks by hash as the beacon node sees their payloads, and sends their
 /// header, transactions, receipts and logs as `EXECUTION_HEAD_*` events. Its failures never mark
 /// the execution watchers unhealthy, so a node that cannot serve receipts does not restart them.
@@ -96,12 +157,21 @@ pub(crate) struct HeadCollector {
 }
 
 impl HeadCollector {
-    pub(crate) fn start(sentry: &Arc<Sentry>, network: &str, cancel: CancellationToken) -> Arc<Self> {
+    /// Starts the collector. A block that an output did not accept is sent again after
+    /// `redeliver_after`, doubling with each attempt, while newer blocks go ahead of it.
+    pub(crate) fn start(
+        sentry: &Arc<Sentry>,
+        network: &str,
+        redeliver_after: Duration,
+        cancel: CancellationToken,
+    ) -> Arc<Self> {
         let (queue, rx) = mpsc::channel(QUEUE);
         let worker = Worker {
             sentry: sentry.clone(),
             network: network.to_string(),
             sent: Mutex::new(Sent::default()),
+            redeliveries: Mutex::new(Redeliveries::default()),
+            redeliver_after,
         };
         tokio::spawn(xatu_common::logging::in_task_context(async move {
             worker.run(rx, cancel).await;
@@ -132,17 +202,37 @@ struct Worker {
     sentry: Arc<Sentry>,
     network: String,
     sent: Mutex<Sent>,
+    redeliveries: Mutex<Redeliveries>,
+    redeliver_after: Duration,
+}
+
+enum Next {
+    Head(B256),
+    Redeliver,
 }
 
 impl Worker {
     async fn run(&self, mut rx: mpsc::Receiver<B256>, cancel: CancellationToken) {
         loop {
-            let hash = tokio::select! {
+            let due = self.redeliveries.lock().next_due();
+            let next = tokio::select! {
+                biased;
                 () = cancel.cancelled() => return,
                 h = rx.recv() => match h {
-                    Some(h) => h,
+                    Some(h) => Next::Head(h),
                     None => return,
                 },
+                () = tokio::time::sleep_until(due.unwrap_or_else(Instant::now)), if due.is_some() => Next::Redeliver,
+            };
+            let hash = match next {
+                Next::Head(hash) => hash,
+                Next::Redeliver => {
+                    tokio::select! {
+                        () = cancel.cancelled() => return,
+                        () = self.redeliver() => {}
+                    }
+                    continue;
+                }
             };
             let collected = tokio::select! {
                 () = cancel.cancelled() => return,
@@ -167,8 +257,44 @@ impl Worker {
             .inc();
     }
 
+    /// Sends the next block that is due again, or queues it for another attempt.
+    async fn redeliver(&self) {
+        let Some(u) = self.redeliveries.lock().take_due(Instant::now()) else {
+            return;
+        };
+        if self.sent.lock().contains(&u.hash) {
+            return;
+        }
+        let delivered = match self.sentry.execution.client(&self.sentry).await {
+            Ok(client) => match fetch_block(&client, u.hash, true, 1).await {
+                Ok(block) => self.send(&client, block).await.unwrap_or(false),
+                Err(_) => false,
+            },
+            Err(_) => false,
+        };
+        if !delivered {
+            self.undelivered(u.hash, u.attempts + 1);
+        }
+    }
+
+    fn undelivered(&self, hash: B256, attempts: u32) {
+        self.fail("undelivered");
+        match self
+            .redeliveries
+            .lock()
+            .push(hash, attempts, self.redeliver_after)
+        {
+            Queued::Again => {}
+            Queued::DroppingOldest => self.fail("redelivery_dropped"),
+            Queued::Exhausted => {
+                self.fail("redelivery_exhausted");
+                tracing::warn!(module = "sentry", component = COMPONENT, attempts, block_hash = %format!("{hash:#x}"), "Giving up on an execution block the outputs did not accept");
+            }
+        }
+    }
+
     async fn collect(&self, hash: B256) -> Result<()> {
-        if self.sent.lock().contains(&hash) {
+        if self.sent.lock().contains(&hash) || self.redeliveries.lock().contains(&hash) {
             return Ok(());
         }
         let client = self
@@ -186,12 +312,17 @@ impl Worker {
         )
         .await?;
         for hash in chain.into_iter().rev() {
+            if self.redeliveries.lock().contains(&hash) {
+                continue;
+            }
             let Ok(block) = fetch_block(&client, hash, true, 1).await else {
                 self.fail("block");
                 tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Skipping execution block the node no longer serves in full");
                 continue;
             };
-            self.send(&client, block).await?;
+            if !self.send(&client, block).await? {
+                self.undelivered(hash, 1);
+            }
         }
         Ok(())
     }
@@ -218,12 +349,14 @@ impl Worker {
         None
     }
 
-    async fn send(&self, client: &Client, block: Block) -> Result<()> {
+    /// Sends the block's events and marks it sent. Returns false, leaving it unmarked, when an
+    /// output did not accept one of them; the rest are not sent, as the block goes again whole.
+    async fn send(&self, client: &Client, block: Block) -> Result<bool> {
         let hash = block.header.hash;
         let number = block.header.inner.number;
         let receipts = fetch_receipts(client, hash).await;
         let Some(rows) = self.checked_rows(&block, receipts.as_deref()) else {
-            return Ok(());
+            return Ok(true);
         };
         let served = if rows.block.log_count.is_some() {
             "served"
@@ -239,10 +372,14 @@ impl Worker {
                 data,
                 extra: None,
             };
-            self.sentry
-                .handle(decorate(c, now, self.sentry.client_meta(drift)))
+            let accepted = self
+                .sentry
+                .deliver(decorate(c, now, self.sentry.client_meta(drift)))
                 .await
                 .inspect_err(|_| self.fail("not_synced"))?;
+            if !accepted {
+                return Ok(false);
+            }
             vecs()
                 .events
                 .with_label_values(&[self.network.as_str(), event])
@@ -258,7 +395,7 @@ impl Worker {
             .with_label_values(&[self.network.as_str()])
             .set(number as f64);
         self.sentry.add_event_stream_events("execution_head", 1);
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -380,9 +517,13 @@ async fn fetch_finalized(client: &Client) -> Result<u64> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::{collections::HashMap, io::Read as _};
+
+    use serde_json::{Value, json};
+    use xatu_proto::xatu::event::Name;
 
     use super::*;
+    use crate::config::{Config, EthereumConfig, ExecutionConfig};
 
     fn link(hash: u8, number: u64, parent: u8) -> (B256, (u64, B256)) {
         (B256::repeat_byte(hash), (number, B256::repeat_byte(parent)))
@@ -462,5 +603,143 @@ mod tests {
             .map(|i| link(i, 1_000 + u64::from(i), i.wrapping_sub(1)))
             .collect();
         assert_eq!(walked(&links, 255, &[], Some(0)).await.len(), MAX_WALK);
+    }
+
+    fn recorded_block() -> Value {
+        let mut raw = String::new();
+        flate2::read::GzDecoder::new(&include_bytes!("testdata/head_block_26631768.json.gz")[..])
+            .read_to_string(&mut raw)
+            .unwrap();
+        serde_json::from_str(&raw).unwrap()
+    }
+
+    async fn node(recorded: Value) -> String {
+        let rpc = move |axum::Json(req): axum::Json<Value>| {
+            let recorded = recorded.clone();
+            async move {
+                let block = &recorded["block"];
+                let mut header = block.clone();
+                header["transactions"] = block["transactions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|t| t["hash"].clone())
+                    .collect();
+                let result = match req["method"].as_str().unwrap() {
+                    "web3_clientVersion" => json!("Geth/test"),
+                    "eth_chainId" => json!("0x1"),
+                    "eth_getBlockByHash" if req["params"][1] == json!(true) => block.clone(),
+                    "eth_getBlockByHash" => header,
+                    "eth_getBlockReceipts" => recorded["receipts"].clone(),
+                    "eth_getBlockByNumber" => {
+                        let number = u64::from_str_radix(
+                            block["number"].as_str().unwrap().trim_start_matches("0x"),
+                            16,
+                        )
+                        .unwrap();
+                        header["number"] = json!(format!("{:#x}", number - 1));
+                        header
+                    }
+                    other => panic!("unexpected method {other}"),
+                };
+                axum::Json(json!({"jsonrpc": "2.0", "id": req["id"], "result": result}))
+            }
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let router = axum::Router::new().route("/", axum::routing::post(rpc));
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        format!("http://{addr}")
+    }
+
+    /// An output that refuses the first `refusals` head events and reports the ones it accepts.
+    struct Flaky {
+        refusals: Mutex<usize>,
+        accepted: mpsc::UnboundedSender<Name>,
+    }
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Flaky {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "flaky"
+        }
+        fn name(&self) -> &'static str {
+            "flaky"
+        }
+        async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
+            for event in events {
+                let name = Name::try_from(event.event.as_ref().unwrap().name).unwrap();
+                if !name.as_str_name().starts_with("EXECUTION_HEAD_") {
+                    continue;
+                }
+                {
+                    let mut refusals = self.refusals.lock();
+                    if *refusals > 0 {
+                        *refusals -= 1;
+                        return Err(anyhow!("export timed out after 30s"));
+                    }
+                }
+                let _ = self.accepted.send(name);
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_block_an_output_refused_is_sent_again_in_full() {
+        let recorded = recorded_block();
+        let hash: B256 = recorded["block"]["hash"].as_str().unwrap().parse().unwrap();
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let ethereum = EthereumConfig {
+            beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+            ..Default::default()
+        };
+        let (beacon, _) = crate::beacon::BeaconNode::new(&ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let (accepted, mut rx) = mpsc::unbounded_channel();
+        let sentry = Sentry::new(
+            Config {
+                ethereum,
+                execution: ExecutionConfig {
+                    enabled: true,
+                    rpc_address: node(recorded).await,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            String::new(),
+            beacon,
+            vec![Arc::new(Flaky {
+                refusals: Mutex::new(2),
+                accepted,
+            })],
+        );
+        let collector = HeadCollector::start(
+            &sentry,
+            "mainnet",
+            Duration::from_millis(50),
+            CancellationToken::new(),
+        );
+        collector.on_execution_block(hash);
+        let mut kinds = HashSet::new();
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while kinds.len() < 4 {
+                kinds.insert(rx.recv().await.unwrap());
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("only {kinds:?} were accepted"));
     }
 }

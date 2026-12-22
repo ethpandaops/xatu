@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  CHVER: latest
+  CHVER: 26.2.5.45
 
 jobs:
   lint:

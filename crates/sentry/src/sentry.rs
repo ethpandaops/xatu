@@ -254,6 +254,73 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_gloas_proposal_carries_the_payload_the_beacon_node_built() {
+        use xatu_proto::pbjson_types::UInt64Value;
+        use xatu_proto::xatu::client_meta::AdditionalData;
+
+        use crate::beacon::tests::GLOAS_SLOT;
+
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1000));
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::with_clock(&config.ethereum, false, false, clock).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon, vec![recorder.clone()]);
+
+        for slot in [GLOAS_SLOT, GLOAS_SLOT + 1] {
+            sentry
+                .clone()
+                .fetch_decorated_validator_block(slot)
+                .await
+                .unwrap();
+        }
+
+        let proposals: Vec<_> = recorder
+            .0
+            .lock()
+            .iter()
+            .map(|e| {
+                let Some(AdditionalData::EthV3ValidatorBlock(a)) = e
+                    .meta
+                    .as_ref()
+                    .and_then(|m| m.client.as_ref())
+                    .and_then(|c| c.additional_data.as_ref())
+                else {
+                    unreachable!("not a proposal: {e:?}");
+                };
+                let value = |v: Option<UInt64Value>| v.map(|v| v.value);
+                (
+                    a.execution_payload
+                        .as_ref()
+                        .map(|p| (value(p.block_number), value(p.gas_limit), value(p.gas_used))),
+                    value(a.transactions_count),
+                    value(a.transactions_total_bytes),
+                )
+            })
+            .collect();
+        assert_eq!(
+            proposals,
+            [
+                (
+                    Some((Some(4_265_200), Some(300_000_000), Some(21_000))),
+                    Some(2),
+                    Some(7)
+                ),
+                (None, None, None),
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn current_epoch_proposer_duties_are_emitted_once_at_startup() {
         let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1000));
         let config = Config {

@@ -113,6 +113,72 @@ fn a_canonical_gloas_block_carries_the_payload_the_chain_applied() {
 }
 
 #[test]
+fn a_prepared_gloas_block_carries_the_payload_built_for_it() {
+    let block = |payload: Value| {
+        let mut additional = json!({
+            "epoch": {"number": "145154", "start_date_time": "2026-12-22T15:15:36Z"},
+            "slot": {"number": "4644950", "start_date_time": "2026-12-22T15:20:00Z"},
+            "version": "gloas",
+            "total_bytes": "6753",
+            "execution_value": "20471782550462485",
+            "consensus_value": "47138046000000000"
+        });
+        additional
+            .as_object_mut()
+            .unwrap()
+            .extend(payload.as_object().unwrap().clone());
+        event(json!({
+            "event": {"name": "BEACON_API_ETH_V3_VALIDATOR_BLOCK", "date_time": "2026-12-22T15:20:00Z"},
+            "meta": {"client": {
+                "name": "sentry-1",
+                "ethereum": {"network": {"name": "hoodi"}},
+                "eth_v3_validator_block": additional
+            }},
+            "eth_v3_validator_block": {"version": "GLOAS", "gloas_block": {
+                "slot": "4644950",
+                "state_root": "0x02",
+                "body": {"signed_execution_payload_bid": {"message": {"block_hash": "0x05", "gas_limit": "1"}}}
+            }}
+        }))
+    };
+    assert_columns(
+        &row(
+            "beacon_api_eth_v3_validator_block",
+            &block(json!({
+                "transactions_count": "54",
+                "execution_payload": {
+                    "block_number": "4265200",
+                    "gas_limit": "300000000",
+                    "gas_used": "21000",
+                    "base_fee_per_gas": "7",
+                    "blob_gas_used": "131072",
+                    "excess_blob_gas": "9"
+                }
+            })),
+        ),
+        &json!({
+            "block_version": "gloas",
+            "execution_payload_block_number": 4_265_200,
+            "execution_payload_gas_limit": 300_000_000,
+            "execution_payload_gas_used": 21000,
+            "execution_payload_base_fee_per_gas": "7",
+            "execution_payload_blob_gas_used": 131_072,
+            "execution_payload_excess_blob_gas": 9,
+            "execution_payload_transactions_count": 54,
+        }),
+    );
+    assert_columns(
+        &row("beacon_api_eth_v3_validator_block", &block(json!({}))),
+        &json!({
+            "execution_payload_block_number": 0,
+            "execution_payload_gas_limit": null,
+            "execution_payload_gas_used": null,
+            "execution_payload_transactions_count": null,
+        }),
+    );
+}
+
+#[test]
 fn gossip_aggregates_carry_their_original_index_and_message_sizes() {
     let aggregate = |additional: Value| {
         event(json!({

@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
     extract::{Path, Query},
-    routing::get,
+    routing::{get, post},
 };
 use serde_json::json;
 
@@ -9,6 +9,7 @@ use super::*;
 
 const SLOTS_PER_EPOCH: u64 = 16;
 const SLOT_MS: u64 = 250;
+pub(crate) const GLOAS_SLOT: u64 = 1_000_000 * SLOTS_PER_EPOCH;
 
 pub(crate) fn clock_after_genesis(since_genesis: Duration) -> (Clock, u64) {
     let now = std::time::SystemTime::now()
@@ -39,7 +40,8 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
                     "SLOT_DURATION_MS": SLOT_MS.to_string(),
                     "SLOTS_PER_EPOCH": SLOTS_PER_EPOCH.to_string(),
                     "DEPOSIT_CHAIN_ID": "1",
-                    "FULU_FORK_EPOCH": "0"
+                    "FULU_FORK_EPOCH": "0",
+                    "GLOAS_FORK_EPOCH": (GLOAS_SLOT / SLOTS_PER_EPOCH).to_string()
                 }}))
             }),
         )
@@ -85,6 +87,25 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
                     ],
                     Json(json!({"version": "fulu", "execution_payload_blinded": true, "execution_payload_value": "1", "consensus_block_value": "1", "data": block})),
                 )
+            }),
+        )
+        .route(
+            "/eth/v4/validator/blocks/{slot}",
+            post(|Path(slot): Path<u64>| async move {
+                let mut block = <types::BeaconBlockGloas<Spec> as types::EmptyBlock>::empty(&types::ChainSpec::mainnet());
+                block.slot = types::Slot::new(slot);
+                let mut envelope = types::ExecutionPayloadEnvelope::<Spec>::empty();
+                envelope.payload.block_number = 4_265_200;
+                envelope.payload.gas_limit = 300_000_000;
+                envelope.payload.gas_used = 21_000;
+                envelope.payload.transactions = vec![vec![1; 3].try_into().unwrap(), vec![2; 4].try_into().unwrap()].try_into().unwrap();
+                let included = slot == GLOAS_SLOT;
+                let data = if included {
+                    json!({"block": block, "execution_payload_envelope": envelope, "kzg_proofs": [], "blobs": []})
+                } else {
+                    json!(block)
+                };
+                Json(json!({"version": "gloas", "consensus_block_value": "1", "execution_payload_value": "2", "execution_payload_included": included, "data": data}))
             }),
         )
         .route(

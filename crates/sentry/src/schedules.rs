@@ -185,15 +185,16 @@ impl Sentry {
             .ok_or_else(|| anyhow!("failed to get spec"))?
             .gloas_active_at(w.epoch_of_slot(slot))
             .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
-        let (data, execution_value, consensus_value) = if gloas {
+        let (mut data, payload, execution_value, consensus_value) = if gloas {
             let p = produce_block_v4::produce(&self.beacon, slot, &hex0x(&INFINITY_RANDAO_REVEAL))
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
-            let mut data = block::convert_gloas_proposal(&p.block)?;
-            data.transactions = p.envelope.map_or_else(Vec::new, |e| {
-                e.payload.transactions.iter().map(|t| t.to_vec()).collect()
-            });
-            (data, p.execution_value, p.consensus_value)
+            (
+                block::convert_gloas_proposal(&p.block)?,
+                p.envelope.map(|e| e.payload),
+                p.execution_value,
+                p.consensus_value,
+            )
         } else {
             let randao =
                 SignatureBytes::deserialize(&INFINITY_RANDAO_REVEAL).map_err(|e| anyhow!("{e:?}"))?;
@@ -223,12 +224,17 @@ impl Sentry {
             };
             (
                 block::convert_proposal(&block)?,
+                None,
                 meta.execution_payload_value,
                 meta.consensus_block_value,
             )
         };
         let duration = started.elapsed();
-        let tx_bytes = data.transactions.concat();
+        if let Some(p) = &payload {
+            data.transactions = p.transactions.iter().map(|t| t.to_vec()).collect();
+        }
+        let transactions = (!gloas || payload.is_some()).then_some(&data.transactions);
+        let tx_bytes = transactions.map(|t| t.concat());
         let extra = AdditionalEthV3ValidatorBlockData {
             version: data.version.to_string(),
             requested_at: Some(Timestamp::from(request_at)),
@@ -237,11 +243,12 @@ impl Sentry {
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
             total_bytes: u64v(data.body_ssz.len() as u64),
             total_bytes_compressed: u64v(block::snappy_len(&data.body_ssz)),
-            transactions_count: u64v(data.transactions.len() as u64),
-            transactions_total_bytes: u64v(tx_bytes.len() as u64),
-            transactions_total_bytes_compressed: u64v(block::snappy_len(&tx_bytes)),
+            transactions_count: transactions.and_then(|t| u64v(t.len() as u64)),
+            transactions_total_bytes: tx_bytes.as_ref().and_then(|b| u64v(b.len() as u64)),
+            transactions_total_bytes_compressed: tx_bytes.as_ref().and_then(|b| u64v(block::snappy_len(b))),
             execution_value: execution_value.to_string(),
             consensus_value: consensus_value.to_string(),
+            execution_payload: payload.as_ref().map(block::gloas_payload_summary),
         };
         let c = Converted {
             name: Name::BeaconApiEthV3ValidatorBlock,

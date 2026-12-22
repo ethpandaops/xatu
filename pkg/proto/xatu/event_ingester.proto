@@ -2277,6 +2277,12 @@ message ClientMeta {
 
     // RequestedAt is the time the call was made to produce the block.
     google.protobuf.Timestamp requested_at = 12 [ json_name = "requested_at" ];
+
+    // ExecutionPayload summarises the payload the beacon node built for this
+    // block (Gloas+). Unset when the beacon node returned no payload. Before
+    // Gloas the payload is in the block itself.
+    xatu.eth.v1.ExecutionPayloadGloasSummary execution_payload = 13
+        [ json_name = "execution_payload" ];
   }
 
   // AdditionalMevRelayValidatorRegistrationData contains additional data about the mev relay validator registration event.

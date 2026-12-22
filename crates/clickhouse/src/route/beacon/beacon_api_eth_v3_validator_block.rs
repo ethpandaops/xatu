@@ -1,3 +1,4 @@
+use xatu_proto::xatu::eth::v1::ExecutionPayloadGloasSummary;
 use xatu_proto::xatu::eth::v2::BlockVersion;
 
 use crate::route::blocks::{Exec, view};
@@ -17,6 +18,20 @@ impl Batch {
         self.execution_payload_gas_limit.push_null();
         self.execution_payload_gas_used.push_null();
     }
+
+    fn built_payload(&mut self, x: &ExecutionPayloadGloasSummary) {
+        self.execution_payload_block_number
+            .push(u64v(x.block_number.as_ref()) as u32);
+        self.execution_payload_base_fee_per_gas
+            .push(parse_u128(&x.base_fee_per_gas).ok());
+        self.execution_payload_blob_gas_used
+            .push(x.blob_gas_used.map(|v| v.value));
+        self.execution_payload_excess_blob_gas
+            .push(x.excess_blob_gas.map(|v| v.value));
+        self.execution_payload_gas_limit
+            .push(x.gas_limit.map(|v| v.value));
+        self.execution_payload_gas_used.push(x.gas_used.map(|v| v.value));
+    }
 }
 
 impl Flatten for Batch {
@@ -29,6 +44,10 @@ impl Flatten for Batch {
         };
         let Some(block) = view(p.message.as_ref()) else {
             return Err(invalid("nil Message"));
+        };
+        let a = match additional(event) {
+            Some(AdditionalData::EthV3ValidatorBlock(a)) => Some(a),
+            _ => None,
         };
         self.updated_date_time.push(now_secs());
         self.event_date_time.push(event_ts(event));
@@ -52,17 +71,17 @@ impl Flatten for Batch {
                     .push(x.gas_limit.map(|v| v.value));
                 self.execution_payload_gas_used.push(x.gas_used.map(|v| v.value));
             }
-            Exec::None | Exec::Missing | Exec::Bid(_) => self.no_payload(),
+            Exec::Bid(_) => match a.and_then(|a| a.execution_payload.as_ref()) {
+                Some(x) => self.built_payload(x),
+                None => self.no_payload(),
+            },
+            Exec::None | Exec::Missing => self.no_payload(),
         }
         match BlockVersion::try_from(p.version) {
             Ok(BlockVersion::Unknown) => self.block_version.push(""),
             Ok(v) => self.block_version.push(v.as_str_name().to_lowercase()),
             Err(_) => self.block_version.push(p.version.to_string()),
         }
-        let a = match additional(event) {
-            Some(AdditionalData::EthV3ValidatorBlock(a)) => Some(a),
-            _ => None,
-        };
         let epoch = a.and_then(|a| a.epoch.as_ref());
         self.epoch
             .push(u64v(epoch.and_then(|e| e.number.as_ref())) as u32);

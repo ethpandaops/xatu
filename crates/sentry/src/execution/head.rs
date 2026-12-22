@@ -306,16 +306,16 @@ impl Worker {
             return;
         }
         let attempts = u.attempts + 1;
-        let block = match self.sentry.execution.client(&self.sentry).await {
-            Ok(client) => fetch_block(&client, u.hash, true, 1).await.map(|b| (client, b)),
+        let walked = match self.sentry.execution.client(&self.sentry).await {
+            Ok(client) => self.walk(&client, u.hash).await.map(|w| (client, w)),
             Err(e) => Err(e),
         };
-        let Ok((client, block)) = block else {
+        let Ok((client, walked)) = walked else {
             self.fail("redelivery_fetch");
             self.retry_later(u.hash, attempts);
             return;
         };
-        if !self.send(&client, block).await.unwrap_or(false) {
+        if self.send_walked(&client, walked, attempts).await.is_err() {
             self.undelivered(u.hash, attempts);
         }
     }
@@ -356,23 +356,32 @@ impl Worker {
             .client(&self.sentry)
             .await
             .inspect_err(|_| self.fail("client"))?;
-        let chain = walk(
-            hash,
-            &mut Node {
-                worker: self,
-                client: &client,
-            },
-        )
-        .await?;
-        for hash in chain.into_iter().rev() {
-            let Ok(block) = fetch_block(&client, hash, true, 1).await else {
-                self.fail("block");
+        let walked = self.walk(&client, hash).await?;
+        self.send_walked(&client, walked, 1).await
+    }
+
+    async fn walk(&self, client: &Client, hash: B256) -> Result<Walk> {
+        walk(hash, &mut Node { worker: self, client }).await
+    }
+
+    /// Sends the walked blocks oldest first and queues the ancestor whose header the node did not
+    /// serve, so it goes out, with the ancestors it was hiding, once the node serves it. The block
+    /// the walk started from has had `attempts - 1` earlier tries.
+    async fn send_walked(&self, client: &Client, walked: Walk, attempts: u32) -> Result<()> {
+        if let Some(hash) = walked.unserved {
+            tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Execution block header not served, trying it again later");
+            self.retry_later(hash, 1);
+        }
+        for (i, hash) in walked.chain.into_iter().enumerate().rev() {
+            let tries = if i == 0 { attempts } else { 1 };
+            let Ok(block) = fetch_block(client, hash, true, 1).await else {
+                self.fail(if tries > 1 { "redelivery_fetch" } else { "block" });
                 tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Execution block not served in full, trying it again later");
-                self.retry_later(hash, 1);
+                self.retry_later(hash, tries);
                 continue;
             };
-            if !self.send(&client, block).await? {
-                self.undelivered(hash, 1);
+            if !self.send(client, block).await? {
+                self.undelivered(hash, tries);
             }
         }
         Ok(())
@@ -466,6 +475,13 @@ struct Link {
     parent: B256,
 }
 
+/// The blocks to send, newest first, and the ancestor of the oldest whose header the node did
+/// not serve.
+struct Walk {
+    chain: Vec<B256>,
+    unserved: Option<B256>,
+}
+
 struct Node<'a> {
     worker: &'a Worker,
     client: &'a Client,
@@ -496,32 +512,40 @@ impl Ancestry for Node<'_> {
 /// The hashes of the blocks to send for a new block hash, newest first: the block, then its
 /// ancestors back to one whose parent was already sent, to the node's finalized block, or to
 /// `MAX_WALK` blocks. A node without a finalized block leaves `MAX_WALK` as the only bound, and an
-/// ancestor the node cannot serve ends the walk.
+/// ancestor the node cannot serve ends the walk as its `unserved` block.
 /// Sent blocks are keyed by hash, so after a reorg the new branch is sent at heights the old one
 /// already filled.
-async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<B256>> {
+async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Walk> {
     let mut chain = Vec::new();
     let mut next = start;
     let mut limit = None;
     loop {
-        let link = if chain.is_empty() {
-            node.link(next, BLOCK_ATTEMPTS).await?
-        } else {
-            match node.link(next, 1).await {
-                Ok(l) => l,
-                Err(_) => return Ok(chain),
+        let link = match node.link(next, BLOCK_ATTEMPTS).await {
+            Ok(l) => l,
+            Err(e) if chain.is_empty() => return Err(e),
+            Err(_) => {
+                return Ok(Walk {
+                    chain,
+                    unserved: Some(next),
+                });
             }
         };
         chain.push(next);
         if chain.len() >= MAX_WALK || node.sent(&link.parent) {
-            return Ok(chain);
+            return Ok(Walk {
+                chain,
+                unserved: None,
+            });
         }
         let limit = match limit {
             Some(l) => l,
             None => *limit.insert(node.finalized().await.unwrap_or(0)),
         };
         if link.number <= limit.saturating_add(1) {
-            return Ok(chain);
+            return Ok(Walk {
+                chain,
+                unserved: None,
+            });
         }
         next = link.parent;
     }
@@ -624,6 +648,7 @@ mod tests {
         walk(B256::repeat_byte(start), &mut fake)
             .await
             .unwrap()
+            .chain
             .iter()
             .map(|h| h.0[0])
             .collect()
@@ -661,15 +686,21 @@ mod tests {
         assert_eq!(walked(&links, 255, &[], Some(0)).await.len(), MAX_WALK);
     }
 
-    /// The recorded mainnet block, and an empty block built on it whose header hashes to its own
-    /// hash, so both pass the checks a sent block goes through.
+    /// The recorded mainnet block, and an empty block built on it.
     fn recorded_chain() -> (Value, Value) {
         let mut raw = String::new();
         flate2::read::GzDecoder::new(&include_bytes!("testdata/head_block_26631768.json.gz")[..])
             .read_to_string(&mut raw)
             .unwrap();
         let recorded: Value = serde_json::from_str(&raw).unwrap();
-        let parent: Block = serde_json::from_value(recorded["block"].clone()).unwrap();
+        let child = child_of(&recorded);
+        (recorded, child)
+    }
+
+    /// An empty block built on `parent` whose header hashes to its own hash, so it passes the
+    /// checks a sent block goes through.
+    fn child_of(parent: &Value) -> Value {
+        let parent: Block = serde_json::from_value(parent["block"].clone()).unwrap();
         let mut header = parent.header.inner.clone();
         header.number += 1;
         header.timestamp += 12;
@@ -682,8 +713,7 @@ mod tests {
         child.header.hash = header.hash_slow();
         child.header.inner = header;
         child.transactions = alloy_rpc_types_eth::BlockTransactions::Full(Vec::new());
-        let child = json!({"block": serde_json::to_value(child).unwrap(), "receipts": []});
-        (recorded, child)
+        json!({"block": serde_json::to_value(child).unwrap(), "receipts": []})
     }
 
     fn number(block: &Value) -> u64 {
@@ -692,7 +722,8 @@ mod tests {
 
     /// An execution node serving `blocks` by hash, with the first one's parent finalized, and
     /// counting the header-only `eth_getBlockByHash` calls per hash. A block with
-    /// `"unserved_in_full": n` answers its first `n` full fetches with null.
+    /// `"unserved_in_full": n` answers its first `n` full fetches with null, and one with
+    /// `"unserved_headers": n` its first `n` header-only fetches.
     async fn node(blocks: Vec<Value>) -> (String, Arc<Mutex<HashMap<String, usize>>>) {
         let headers_served = Arc::new(Mutex::new(HashMap::new()));
         let full_fetches = Arc::new(Mutex::new(HashMap::<String, u64>::new()));
@@ -739,11 +770,18 @@ mod tests {
                         }
                     }
                     "eth_getBlockByHash" => {
-                        *served
-                            .lock()
-                            .entry(params[0].as_str().unwrap().to_string())
-                            .or_insert(0) += 1;
-                        header_of(&by_hash(&params[0])["block"])
+                        let block = by_hash(&params[0]);
+                        let fetches = {
+                            let mut s = served.lock();
+                            let n = s.entry(params[0].as_str().unwrap().to_string()).or_insert(0);
+                            *n += 1;
+                            *n
+                        };
+                        if fetches as u64 <= block["unserved_headers"].as_u64().unwrap_or(0) {
+                            Value::Null
+                        } else {
+                            header_of(&block["block"])
+                        }
                     }
                     "eth_getBlockReceipts" => by_hash(&params[0])["receipts"].clone(),
                     "eth_getBlockByNumber" => {
@@ -997,6 +1035,57 @@ mod tests {
         h.collector.on_execution_block(hash);
         h.offered_until(|o| o.name == Name::ExecutionHeadBlock && o.accepted)
             .await;
+    }
+
+    /// Block numbers of grandparent, parent and child, and the order their block events went out
+    /// when the child arrives while the node fails the parent's first `unserved_headers`
+    /// header fetches.
+    async fn sent_with_parent_header_unserved(unserved_headers: usize) -> ([u64; 3], Vec<u64>) {
+        let (grandparent, mut parent) = recorded_chain();
+        let child = child_of(&parent);
+        parent["unserved_headers"] = json!(unserved_headers);
+        let numbers = [&grandparent, &parent, &child].map(|b| number(&b["block"]));
+        let child_hash = hash_of(&child);
+        let mut h = Harness::start(
+            vec![grandparent, parent, child],
+            Duration::from_millis(50),
+            Box::new(|_, _, _| true),
+        )
+        .await;
+        h.collector.on_execution_block(child_hash);
+        let mut waiting = HashSet::from(numbers);
+        let offers = h
+            .offered_until(|o| {
+                if o.name == Name::ExecutionHeadBlock {
+                    waiting.remove(&o.block);
+                }
+                waiting.is_empty()
+            })
+            .await;
+        assert!(
+            tokio::time::timeout(Duration::from_millis(500), h.offered.recv())
+                .await
+                .is_err(),
+            "a block went out again"
+        );
+        let sent = offers
+            .iter()
+            .filter(|o| o.name == Name::ExecutionHeadBlock)
+            .map(|o| o.block)
+            .collect();
+        (numbers, sent)
+    }
+
+    #[tokio::test]
+    async fn a_block_whose_header_a_walk_missed_goes_out_later_with_the_blocks_behind_it() {
+        let ([grandparent, parent, child], sent) = sent_with_parent_header_unserved(BLOCK_ATTEMPTS).await;
+        assert_eq!(sent, vec![child, grandparent, parent]);
+    }
+
+    #[tokio::test]
+    async fn a_walk_tries_an_ancestor_header_as_often_as_the_head() {
+        let ([grandparent, parent, child], sent) = sent_with_parent_header_unserved(BLOCK_ATTEMPTS - 1).await;
+        assert_eq!(sent, vec![grandparent, parent, child]);
     }
 
     #[test]

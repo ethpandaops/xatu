@@ -1,4 +1,4 @@
-"""Generates Heze SSZ fixtures from the consensus-specs pyspec at v1.7.0-beta.6.
+"""Generates Heze SSZ fixtures from the consensus-specs pyspec at v1.7.3.
 
 Mirrors the ssz_static reference-test generator (tests/core/pyspec/.../ssz_static/test_ssz_static.py):
 random values from `random_value.get_random_ssz_object`, the `encode.encode` value, the SSZ

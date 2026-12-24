@@ -22,3 +22,4 @@ __pycache__/
 
 # Scratch output of make .proto-clickhouse, moved into place when it succeeds
 pkg/proto/clickhouse/.generated/
+/third_party/lighthouse/

@@ -1,4 +1,4 @@
-//! Heze containers as consensus-specs v1.7.0-beta.6 defines them.
+//! Heze containers as consensus-specs v1.7.3 defines them.
 //!
 //! Lighthouse's `Heze` variants follow an earlier draft (with FOCIL, `eth1_data` and `deposits`), so
 //! the containers Heze modifies are defined here over Lighthouse's Gloas field types. Heze changes
@@ -11,53 +11,35 @@ use serde::{Deserialize, Serialize};
 use ssz_derive::{Decode, Encode};
 use ssz_types::{
     BitVector, FixedVector, ProgressiveVariableList,
-    typenum::{U36, U72, U1024},
+    typenum::{U40, U80},
 };
 use tree_hash_derive::TreeHash;
 use types::{
-    Address, AttestationGloas, AttesterSlashingGloas, BeaconBlockHeader, Builder, BuilderDepositRequest,
-    BuilderExitRequest, BuilderPendingPayment, BuilderPendingWithdrawal, Checkpoint, ConsolidationRequest,
-    DepositRequest, Epoch, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadGloas, Fork,
-    Graffiti, Hash256, HistoricalSummary, ParticipationFlags, PayloadAttestation, PendingConsolidation,
-    PendingDeposit, PendingPartialWithdrawal, ProposerSlashing, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedVoluntaryExit, Slot, SyncAggregate, SyncCommittee, Validator,
-    Withdrawal, WithdrawalRequest,
+    AttestationGloas, AttesterSlashingGloas, BeaconBlockHeader, Builder, BuilderDepositRequest,
+    BuilderExitRequest, BuilderPendingPayment, BuilderPendingWithdrawal, BuilderPqRegistrationRequest,
+    Checkpoint, ConsolidationRequest, DepositRequest, Epoch, EthSpec, ExecutionBlockHash,
+    ExecutionPayloadBid, ExecutionPayloadGloas, Fork, Graffiti, Hash256, HistoricalSummary,
+    ParticipationFlags, PayloadAttestation, PendingConsolidation, PendingDeposit, PendingPartialWithdrawal,
+    ProposerSlashing, SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedVoluntaryExit, Slot,
+    SyncAggregate, SyncCommittee, Validator, ValidatorPqRegistrationRequest, Withdrawal, WithdrawalRequest,
 };
-
-/// `MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD` and
-/// `MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD`.
-pub type MaxPqRegistrationRequestsPerPayload = U1024;
-
-/// EIP-8483 validator PQ registration request, execution request type `0x05`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode, TreeHash)]
-pub struct ValidatorPqRegistrationRequest {
-    pub source_address: Address,
-    pub validator_pubkey: PublicKeyBytes,
-    #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
-    pub pq_data: FixedVector<u8, U72>,
-}
-
-/// EIP-8483 builder PQ registration request, execution request type `0x06`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode, TreeHash)]
-pub struct BuilderPqRegistrationRequest {
-    pub source_address: Address,
-    pub builder_pubkey: PublicKeyBytes,
-    #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
-    pub pq_data: FixedVector<u8, U36>,
-}
 
 /// A validator's registered PQ material in the beacon state.
 #[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
 pub struct ValidatorPqRegistration {
     pub validator_index: u64,
-    pub pq_data: FixedVector<u8, U72>,
+    pub pq_data: FixedVector<u8, U80>,
+    pub target_index: u64,
+    pub sweep_threshold: u16,
+    pub slot: Slot,
 }
 
 /// A builder's registered PQ material in the beacon state.
 #[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
 pub struct BuilderPqRegistration {
     pub builder_pubkey: PublicKeyBytes,
-    pub pq_data: FixedVector<u8, U36>,
+    pub pq_data: FixedVector<u8, U40>,
+    pub slot: Slot,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, Encode, Decode, TreeHash)]
@@ -73,10 +55,12 @@ pub struct ExecutionRequests<E: EthSpec> {
     pub builder_deposits:
         ProgressiveVariableList<BuilderDepositRequest, E::MaxBuilderDepositRequestsPerPayload>,
     pub builder_exits: ProgressiveVariableList<BuilderExitRequest, E::MaxBuilderExitRequestsPerPayload>,
-    pub validator_pq_registrations:
-        ProgressiveVariableList<ValidatorPqRegistrationRequest, MaxPqRegistrationRequestsPerPayload>,
+    pub validator_pq_registrations: ProgressiveVariableList<
+        ValidatorPqRegistrationRequest,
+        E::MaxValidatorPqRegistrationRequestsPerPayload,
+    >,
     pub builder_pq_registrations:
-        ProgressiveVariableList<BuilderPqRegistrationRequest, MaxPqRegistrationRequestsPerPayload>,
+        ProgressiveVariableList<BuilderPqRegistrationRequest, E::MaxBuilderPqRegistrationRequestsPerPayload>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode, TreeHash)]

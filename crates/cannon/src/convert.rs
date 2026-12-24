@@ -118,22 +118,6 @@ mod tests {
         let requests = body.parent_execution_requests.unwrap();
         let value = |v: &Option<xatu_proto::pbjson_types::StringValue>| v.as_ref().unwrap().value.clone();
         assert_eq!(
-            value(&requests.validator_preregistrations[0].pubkey),
-            format!("0x{}", "11".repeat(40))
-        );
-        assert_eq!(
-            value(&requests.validator_preregistrations[0].vrf_root),
-            format!("0x{}", "33".repeat(40))
-        );
-        assert_eq!(
-            value(&requests.builder_preregistrations[0].withdrawal_credentials),
-            format!("0x{}", "55".repeat(32))
-        );
-        assert_eq!(
-            value(&requests.voluntary_exits[0].pubkey),
-            format!("0x{}", "66".repeat(40))
-        );
-        assert_eq!(
             value(&requests.validator_pq_registrations[0].pq_data),
             format!("0x{}", "99".repeat(80))
         );

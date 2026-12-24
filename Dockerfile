@@ -12,6 +12,7 @@ COPY pkg/proto pkg/proto
 COPY deploy/migrations/clickhouse deploy/migrations/clickhouse
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates crates
+COPY third_party/lighthouse third_party/lighthouse
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

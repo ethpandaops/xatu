@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use ssz::Encode;
 use types::{BeaconBlock, BeaconBlockRef, ExecPayload, ForkName, Hash256, SignedBeaconBlock};
-pub(crate) use xatu_ethereum::beacon_block::{payload_attestation_data, signed_bid};
+pub(crate) use xatu_ethereum::beacon_block::{bid, payload_attestation_data};
 use xatu_ethereum::{
     beacon::{consensus_version, versioned_body},
     beacon_block::{SignedBlock, event_block_v2, heze_message, message},
@@ -246,8 +246,12 @@ mod tests {
         );
         let requests = body.parent_execution_requests.unwrap();
         assert_eq!(
-            requests.voluntary_exits[0].pubkey.as_ref().unwrap().value,
-            format!("0x{}", "66".repeat(40))
+            requests.validator_pq_registrations[0]
+                .pq_data
+                .as_ref()
+                .unwrap()
+                .value,
+            format!("0x{}", "99".repeat(80))
         );
     }
 }

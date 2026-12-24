@@ -281,8 +281,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
         }
     }
 
-    /// The preregistration and voluntary exit requests of a PQ envelope (EIP-8205, EIP-8531),
-    /// which earlier envelopes cannot carry.
+    /// The execution requests of a PQ envelope with its voluntary exits (EIP-8531), which earlier envelopes cannot carry.
     pub fn pq_execution_requests(&self) -> Option<ev2::ExecutionRequestsPq> {
         match self {
             Self::Pq(e) => Some(pq_execution_requests(&e.message.execution_requests)),
@@ -309,50 +308,59 @@ impl<E: EthSpec> SignedEnvelope<E> {
 
 #[cfg(test)]
 mod tests {
-    use types::{
-        ExecutionPayloadEnvelopePq, Hash256, MainnetEthSpec, SignedExecutionPayloadEnvelopePq,
-        ValidatorPreregistrationRequest, VoluntaryExitRequest, XmssPublicKey, XmssSignature,
-    };
+    use ssz::{Decode, Encode};
+    use tree_hash::TreeHash;
+    use types::{MainnetEthSpec, SignedBeaconBlockPq, SignedExecutionPayloadEnvelopePq};
 
-    use super::SignedEnvelope;
+    fn fixture(name: &str) -> (Vec<u8>, serde_json::Value, serde_json::Value) {
+        let read = |extension: &str| {
+            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/izar");
+            std::fs::read(format!("{dir}/{name}.{extension}")).unwrap()
+        };
+        (
+            snap::raw::Decoder::new()
+                .decompress_vec(&read("ssz_snappy"))
+                .unwrap(),
+            crate::beacon::versioned_body(&read("api.json")).unwrap()["data"].take(),
+            serde_json::from_slice(&read("roots.json")).unwrap(),
+        )
+    }
+
+    fn root_hex(value: &impl TreeHash) -> String {
+        format!("{:#x}", value.tree_hash_root())
+    }
 
     #[test]
-    fn pq_envelopes_report_their_voluntary_exit_and_preregistration_requests_with_40_byte_keys() {
-        let mut envelope = SignedExecutionPayloadEnvelopePq::<MainnetEthSpec> {
-            message: ExecutionPayloadEnvelopePq::empty(),
-            signature: XmssSignature::empty(),
-        };
-        let requests = &mut envelope.message.execution_requests;
-        requests
-            .voluntary_exits
-            .push(VoluntaryExitRequest {
-                pubkey: XmssPublicKey::from([0xab; 40]),
-            })
-            .unwrap();
-        requests
-            .validator_preregistrations
-            .push(ValidatorPreregistrationRequest {
-                pubkey: XmssPublicKey::from([0xcd; 40]),
-                withdrawal_credentials: Hash256::repeat_byte(0x01),
-                vrf_root: [0xef; 40].into(),
-            })
-            .unwrap();
+    fn izar_blocks_decode_reencode_and_hash_like_the_spec() {
+        let (bytes, json, roots) = fixture("signed_beacon_block");
+        let block = SignedBeaconBlockPq::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
+        assert_eq!(block.as_ssz_bytes(), bytes);
+        assert_eq!(
+            serde_json::from_value::<SignedBeaconBlockPq<MainnetEthSpec>>(json).unwrap(),
+            block
+        );
+        let body = &block.message.body;
+        assert_eq!(root_hex(&block.message), roots["block"]);
+        assert_eq!(root_hex(body), roots["body"]);
+        assert_eq!(
+            root_hex(&body.parent_execution_requests),
+            roots["parent_execution_requests"]
+        );
+    }
 
-        let pq = SignedEnvelope::Pq(envelope).pq_execution_requests().unwrap();
-
+    #[test]
+    fn izar_envelopes_decode_reencode_and_hash_like_the_spec() {
+        let (bytes, json, roots) = fixture("signed_execution_payload_envelope");
+        let envelope = SignedExecutionPayloadEnvelopePq::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
+        assert_eq!(envelope.as_ssz_bytes(), bytes);
         assert_eq!(
-            pq.voluntary_exits[0].pubkey.as_ref().unwrap().value,
-            format!("0x{}", "ab".repeat(40))
+            serde_json::from_value::<SignedExecutionPayloadEnvelopePq<MainnetEthSpec>>(json).unwrap(),
+            envelope
         );
-        let preregistration = &pq.validator_preregistrations[0];
+        assert_eq!(root_hex(&envelope.message), roots["message"]);
         assert_eq!(
-            preregistration.pubkey.as_ref().unwrap().value,
-            format!("0x{}", "cd".repeat(40))
+            root_hex(&envelope.message.execution_requests),
+            roots["execution_requests"]
         );
-        assert_eq!(
-            preregistration.vrf_root.as_ref().unwrap().value,
-            format!("0x{}", "ef".repeat(40))
-        );
-        assert_eq!(pq.builder_preregistrations.len(), 0);
     }
 }

@@ -19,6 +19,7 @@ pub(crate) struct Batch {
     pub(crate) validator_index: Col<u32>,
     pub(crate) gas_limit: Col<u64>,
     pub(crate) fee_recipient: StrCol,
+    pub(crate) signature: StrCol,
     pub(crate) slot: Col<u32>,
     pub(crate) slot_start_date_time: DateTime,
     pub(crate) epoch: Col<u32>,
@@ -97,6 +98,7 @@ impl crate::route::GeneratedBatch for Batch {
         "validator_index",
         "gas_limit",
         "fee_recipient",
+        "signature",
         "slot",
         "slot_start_date_time",
         "epoch",
@@ -134,6 +136,7 @@ impl crate::route::GeneratedBatch for Batch {
         self.validator_index.encode_into(&mut b, "validator_index")?;
         self.gas_limit.encode_into(&mut b, "gas_limit")?;
         self.fee_recipient.encode_into(&mut b, "fee_recipient")?;
+        self.signature.encode_into(&mut b, "signature")?;
         self.slot.encode_into(&mut b, "slot")?;
         self.slot_start_date_time
             .encode_into(&mut b, "slot_start_date_time")?;
@@ -188,6 +191,7 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("validator_index".into(), self.validator_index.snap(i));
                 r.insert("gas_limit".into(), self.gas_limit.snap(i));
                 r.insert("fee_recipient".into(), self.fee_recipient.snap(i));
+                r.insert("signature".into(), self.signature.snap(i));
                 r.insert("slot".into(), self.slot.snap(i));
                 r.insert("slot_start_date_time".into(), self.slot_start_date_time.snap(i));
                 r.insert("epoch".into(), self.epoch.snap(i));
@@ -320,6 +324,7 @@ impl Flatten for Batch {
             .push(u64v(p.message.as_ref().and_then(|x| x.gas_limit.as_ref())));
         self.fee_recipient
             .push(strv(p.message.as_ref().and_then(|x| x.fee_recipient.as_ref())));
+        self.signature.push(strv(p.signature.as_ref()));
         self.slot
             .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(

@@ -506,6 +506,12 @@ mod tests {
             "{:?}",
             recorder.names()
         );
+        assert!(
+            recorder
+                .registration_signatures()
+                .iter()
+                .all(|s| s.as_deref() == Some("0x03"))
+        );
     }
 
     #[test]

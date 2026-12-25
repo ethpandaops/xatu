@@ -503,7 +503,7 @@ impl Monitor {
             additional,
             Data::MevRelayValidatorRegistration(ValidatorRegistration {
                 message: registration.message,
-                signature: None,
+                signature: registration.signature,
             }),
         )
     }

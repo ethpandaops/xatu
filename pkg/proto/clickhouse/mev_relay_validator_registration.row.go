@@ -23,6 +23,7 @@ type MevRelayValidatorRegistrationRow struct {
 	ValidatorIndex uint32 `ch:"validator_index" json:"validator_index"`
 	GasLimit uint64 `ch:"gas_limit" json:"gas_limit"`
 	FeeRecipient string `ch:"fee_recipient" json:"fee_recipient"`
+	Signature string `ch:"signature" json:"signature"`
 	Slot uint32 `ch:"slot" json:"slot"`
 	SlotStartDateTime uint32 `ch:"slot_start_date_time" json:"slot_start_date_time"`
 	Epoch uint32 `ch:"epoch" json:"epoch"`
@@ -64,6 +65,7 @@ func (r *MevRelayValidatorRegistrationRow) ToProto() *MevRelayValidatorRegistrat
 	p.ValidatorIndex = r.ValidatorIndex
 	p.GasLimit = r.GasLimit
 	p.FeeRecipient = r.FeeRecipient
+	p.Signature = r.Signature
 	p.Slot = r.Slot
 	p.SlotStartDateTime = r.SlotStartDateTime
 	p.Epoch = r.Epoch

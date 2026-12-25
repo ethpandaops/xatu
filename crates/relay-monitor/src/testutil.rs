@@ -32,6 +32,20 @@ impl Recorder {
             })
             .collect()
     }
+
+    pub(crate) fn registration_signatures(&self) -> Vec<Option<String>> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match &e.data {
+                Some(Data::MevRelayValidatorRegistration(r)) => {
+                    Some(r.signature.as_ref().map(|s| s.value.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
 }
 
 #[async_trait]

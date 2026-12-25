@@ -28,6 +28,7 @@ type CanonicalBeaconBlobSidecarRow struct {
 	BlobIndex uint64 `ch:"blob_index" json:"blob_index"`
 	BlobSize uint32 `ch:"blob_size" json:"blob_size"`
 	BlobEmptySize *uint32 `ch:"blob_empty_size" json:"blob_empty_size"`
+	BlobSha256 string `ch:"blob_sha256" json:"blob_sha256"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 }
 
@@ -66,6 +67,7 @@ func (r *CanonicalBeaconBlobSidecarRow) ToProto() *CanonicalBeaconBlobSidecar {
 	if r.BlobEmptySize != nil {
 		p.BlobEmptySize = wrapperspb.UInt32(*r.BlobEmptySize)
 	}
+	p.BlobSha256 = r.BlobSha256
 	p.MetaNetworkName = r.MetaNetworkName
 	return p
 }

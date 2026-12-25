@@ -184,6 +184,7 @@ tables:
       blob_index: payload.index
       blob_size: additional.data_size
       blob_empty_size: additional.data_empty_size
+      blob_sha256: additional.data_sha256
   canonical_beacon_block:
     custom: true
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_V2]

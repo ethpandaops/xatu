@@ -1706,6 +1706,9 @@ message ClientMeta {
     // DataEmptySize contains the amount of empty bytes of the blob sidecar.
     google.protobuf.UInt64Value data_empty_size = 5
         [ json_name = "data_empty_size" ];
+
+    // DataSha256 is the 0x-prefixed SHA-256 of the blob's bytes.
+    string data_sha256 = 6 [ json_name = "data_sha256" ];
   }
 
   message AdditionalBeaconP2PAttestationData {

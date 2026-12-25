@@ -5,6 +5,7 @@ use eth2::{
     mixin::{RequestAccept, ResponseOptional},
     types::{Accept, BlockId},
 };
+use sha2::{Digest as _, Sha256};
 use tree_hash::TreeHash;
 use types::Slot;
 use xatu_ethereum::beacon::{error, is_ssz, is_status};
@@ -211,6 +212,7 @@ impl Deriver {
                         data_size: u64v(b.blob.len() as u64),
                         versioned_hash: hex0x(b.commitment.calculate_versioned_hash().as_slice()),
                         data_empty_size: u64v(count_consecutive_empty_bytes(&b.blob, 4) as u64),
+                        data_sha256: hex0x(&Sha256::digest(&b.blob)),
                     }),
                 )
             })
@@ -257,6 +259,7 @@ impl Deriver {
                         data_size: u64v(blob.len() as u64),
                         versioned_hash: hex0x(s.kzg_commitment.calculate_versioned_hash().as_slice()),
                         data_empty_size: u64v(count_consecutive_empty_bytes(blob, 4) as u64),
+                        data_sha256: hex0x(&Sha256::digest(blob)),
                     }),
                 )
             })

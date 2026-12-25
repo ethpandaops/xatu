@@ -37,8 +37,10 @@ message CanonicalBeaconBlobSidecar {
   uint32 blob_size = 23;
   // The total empty size of the blob in bytes
   google.protobuf.UInt32Value blob_empty_size = 24;
+  // SHA-256 of the blob. Empty on rows written before cannon recorded it
+  string blob_sha256 = 25;
   // Ethereum network name
-  string meta_network_name = 25;
+  string meta_network_name = 26;
 }
 
 // Request for listing canonical_beacon_blob_sidecar records
@@ -77,6 +79,8 @@ message ListCanonicalBeaconBlobSidecarRequest {
   UInt32Filter blob_size = 14;
   // Filter by blob_empty_size - The total empty size of the blob in bytes (optional)
   NullableUInt32Filter blob_empty_size = 15;
+  // Filter by blob_sha256 - SHA-256 of the blob. Empty on rows written before cannon recorded it (optional)
+  StringFilter blob_sha256 = 16;
 
   // The maximum number of canonical_beacon_blob_sidecar to return.
   // If unspecified, at most 100 items will be returned.

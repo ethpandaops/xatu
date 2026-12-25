@@ -1,7 +1,11 @@
 use std::{future::IntoFuture as _, io::Read as _, sync::Arc};
 
-use object_store::{Attribute, ObjectStoreExt as _, aws::AmazonS3Builder, path::Path};
-use xatu_common::{output, processor::ShippingMethod};
+use object_store::{
+    Attribute, ObjectStore as _, ObjectStoreExt as _,
+    aws::{AmazonS3, AmazonS3Builder},
+    path::Path,
+};
+use xatu_common::{metrics::gather_text, output, processor::ShippingMethod};
 use xatu_proto::xatu::{
     ClientMeta, DecoratedEvent, Event, Meta,
     client_meta::{self, AdditionalData, AdditionalEthV1BeaconBlobSidecarData},
@@ -24,6 +28,17 @@ fn sink(bucket: &str, extra: &str) -> anyhow::Result<Arc<dyn output::Sink>> {
     );
     let cfg: output::Config = serde_yaml::from_str(&yaml)?;
     output::new_sink(&cfg, ShippingMethod::Sync)
+}
+
+fn store() -> anyhow::Result<AmazonS3> {
+    Ok(AmazonS3Builder::new()
+        .with_endpoint(format!("http://{}", endpoint()))
+        .with_bucket_name("xatu-test")
+        .with_region("us-east-1")
+        .with_access_key_id(ACCESS_KEY)
+        .with_secret_access_key(SECRET_KEY)
+        .with_allow_http(true)
+        .build()?)
 }
 
 fn event(name: Name, id: &str, network: &str, hash: &str, blob: &str) -> output::Event {
@@ -80,15 +95,7 @@ async fn uploads_gzipped_blobs_under_the_key_layout() {
     ));
     sink.handle_new_decorated_events(events).await.unwrap();
 
-    let store = AmazonS3Builder::new()
-        .with_endpoint(format!("http://{}", endpoint()))
-        .with_bucket_name("xatu-test")
-        .with_region("us-east-1")
-        .with_access_key_id(ACCESS_KEY)
-        .with_secret_access_key(SECRET_KEY)
-        .with_allow_http(true)
-        .build()
-        .unwrap();
+    let store = store().unwrap();
     for (hash, blob) in &blobs {
         let got = store
             .get(&Path::from(format!("archive/testnet/{hash}.gz")))
@@ -129,6 +136,81 @@ async fn uploads_gzipped_blobs_under_the_key_layout() {
     assert_eq!(
         err.to_string(),
         "blob_sidecar event missing missing required fields (network=false versioned_hash=true blob=true)"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs MinIO at XATU_S3_TEST_ENDPOINT (default 127.0.0.1:19900, minioadmin credentials) with bucket xatu-test"]
+async fn a_stored_blob_is_never_replaced() {
+    let prefix = format!("kept-{}/", std::process::id());
+    let sink = sink("xatu-test", &format!("  keyPrefix: {prefix}\n")).unwrap();
+    let upload = |blob: &str| {
+        let events = vec![event(
+            Name::BeaconApiEthV1BeaconBlobSidecar,
+            "id",
+            "kept",
+            "0x01aa",
+            blob,
+        )];
+        sink.handle_new_decorated_events(events)
+    };
+    let store = store().unwrap();
+    let read = async |key: &str| {
+        let got = store
+            .get(&Path::from(format!("{prefix}kept/{key}")))
+            .await
+            .unwrap();
+        let mut decoded = String::new();
+        flate2::read::GzDecoder::new(&got.bytes().await.unwrap()[..])
+            .read_to_string(&mut decoded)
+            .unwrap();
+        decoded
+    };
+
+    let counted = |result: &str| {
+        let series =
+            format!("xatu_s3blobstore_blobs_total{{network=\"kept\",output=\"blobs\",result=\"{result}\"}} ");
+        gather_text()
+            .lines()
+            .find_map(|line| line.strip_prefix(&series).map(str::to_owned))
+    };
+
+    assert_eq!(counted("different_content"), None);
+    upload("0x616263").await.unwrap();
+    assert_eq!(counted("different_content").as_deref(), Some("0"));
+    upload("0x616263").await.unwrap();
+    let objects = async || {
+        store
+            .list_with_delimiter(Some(&Path::from(format!("{prefix}kept"))))
+            .await
+            .unwrap()
+            .objects
+            .len()
+    };
+    assert_eq!(objects().await, 1);
+
+    upload("0x616264").await.unwrap();
+    upload("0x616264").await.unwrap();
+    assert_eq!(objects().await, 2);
+    assert_eq!(read("0x01aa.gz").await, "0x616263");
+    assert_eq!(
+        read("0x01aa.a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9.gz").await,
+        "0x616264"
+    );
+    assert_eq!(counted("stored").as_deref(), Some("1"));
+    assert_eq!(counted("already_stored").as_deref(), Some("1"));
+    assert_eq!(counted("different_content").as_deref(), Some("2"));
+
+    store
+        .put(&Path::from(format!("{prefix}kept/0x01aa.gz")), "not gzip".into())
+        .await
+        .unwrap();
+    upload("0x616263").await.unwrap();
+    assert_eq!(counted("unreadable").as_deref(), Some("1"));
+    assert_eq!(counted("different_content").as_deref(), Some("2"));
+    assert_eq!(
+        read("0x01aa.ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.gz").await,
+        "0x616263"
     );
 }
 

@@ -494,6 +494,36 @@ func BuildListCanonicalBeaconBlobSidecarQuery(req *ListCanonicalBeaconBlobSideca
 		}
 	}
 
+	// Add filter for column: blob_sha256
+	if req.BlobSha256 != nil {
+		switch filter := req.BlobSha256.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("blob_sha256", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("blob_sha256", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("blob_sha256", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("blob_sha256", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("blob_sha256", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("blob_sha256", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("blob_sha256", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("blob_sha256", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("blob_sha256", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -519,7 +549,7 @@ func BuildListCanonicalBeaconBlobSidecarQuery(req *ListCanonicalBeaconBlobSideca
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_parent_root", "versioned_hash", "kzg_commitment", "kzg_proof", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "meta_network_name"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_parent_root", "versioned_hash", "kzg_commitment", "kzg_proof", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "blob_sha256", "meta_network_name"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -531,7 +561,7 @@ func BuildListCanonicalBeaconBlobSidecarQuery(req *ListCanonicalBeaconBlobSideca
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "NULLIF(`block_parent_root`, repeat('\x00', 66)) AS `block_parent_root`", "NULLIF(`versioned_hash`, repeat('\x00', 66)) AS `versioned_hash`", "NULLIF(`kzg_commitment`, repeat('\x00', 98)) AS `kzg_commitment`", "NULLIF(`kzg_proof`, repeat('\x00', 98)) AS `kzg_proof`", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "NULLIF(`block_parent_root`, repeat('\x00', 66)) AS `block_parent_root`", "NULLIF(`versioned_hash`, repeat('\x00', 66)) AS `versioned_hash`", "NULLIF(`kzg_commitment`, repeat('\x00', 98)) AS `kzg_commitment`", "NULLIF(`kzg_proof`, repeat('\x00', 98)) AS `kzg_proof`", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "blob_sha256", "meta_network_name"}
 
 	return BuildParameterizedQuery("canonical_beacon_blob_sidecar", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -551,7 +581,7 @@ func BuildGetCanonicalBeaconBlobSidecarQuery(req *GetCanonicalBeaconBlobSidecarR
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, block_root, blob_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "NULLIF(`block_parent_root`, repeat('\x00', 66)) AS `block_parent_root`", "NULLIF(`versioned_hash`, repeat('\x00', 66)) AS `versioned_hash`", "NULLIF(`kzg_commitment`, repeat('\x00', 98)) AS `kzg_commitment`", "NULLIF(`kzg_proof`, repeat('\x00', 98)) AS `kzg_proof`", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "NULLIF(`block_parent_root`, repeat('\x00', 66)) AS `block_parent_root`", "NULLIF(`versioned_hash`, repeat('\x00', 66)) AS `versioned_hash`", "NULLIF(`kzg_commitment`, repeat('\x00', 98)) AS `kzg_commitment`", "NULLIF(`kzg_proof`, repeat('\x00', 98)) AS `kzg_proof`", "proposer_index", "blob_index", "blob_size", "blob_empty_size", "blob_sha256", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_blob_sidecar", columns, qb, orderByClause, 1, 0, options...)

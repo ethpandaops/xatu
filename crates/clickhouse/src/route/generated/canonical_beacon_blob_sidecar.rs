@@ -23,6 +23,7 @@ pub(crate) struct Batch {
     pub(crate) blob_index: Col<u64>,
     pub(crate) blob_size: Col<u32>,
     pub(crate) blob_empty_size: Nullable<Col<u32>>,
+    pub(crate) blob_sha256: StrCol,
     pub(crate) meta_network_name: StrCol,
     pub(crate) rows: usize,
 }
@@ -54,6 +55,7 @@ impl crate::route::GeneratedBatch for Batch {
         "blob_index",
         "blob_size",
         "blob_empty_size",
+        "blob_sha256",
         "meta_network_name",
     ];
 
@@ -78,6 +80,7 @@ impl crate::route::GeneratedBatch for Batch {
         self.blob_index.encode_into(&mut b, "blob_index")?;
         self.blob_size.encode_into(&mut b, "blob_size")?;
         self.blob_empty_size.encode_into(&mut b, "blob_empty_size")?;
+        self.blob_sha256.encode_into(&mut b, "blob_sha256")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
         Ok(b)
     }
@@ -102,6 +105,7 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("blob_index".into(), self.blob_index.snap(i));
                 r.insert("blob_size".into(), self.blob_size.snap(i));
                 r.insert("blob_empty_size".into(), self.blob_empty_size.snap(i));
+                r.insert("blob_sha256".into(), self.blob_sha256.snap(i));
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
                 r
             })
@@ -204,6 +208,7 @@ impl Flatten for Batch {
                 .map(|v| v.value)
                 .map(|v| v as u32),
         );
+        self.blob_sha256.push(a.map_or("", |x| x.data_sha256.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

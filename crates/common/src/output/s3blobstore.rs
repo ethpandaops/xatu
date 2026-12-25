@@ -1,13 +1,16 @@
+use std::io::Read as _;
+
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use futures::{StreamExt as _, TryStreamExt as _};
 use object_store::{
-    Attribute, Attributes, ObjectStore as _, PutOptions,
+    Attribute, Attributes, ObjectStore as _, ObjectStoreExt as _, PutMode, PutOptions, PutPayload,
     aws::{AmazonS3, AmazonS3Builder},
     list::{PaginatedListOptions, PaginatedListStore as _},
     path::Path,
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 use xatu_proto::xatu::{client_meta::AdditionalData, decorated_event::Data, event::Name};
 
 use super::{Event, Sink};
@@ -21,8 +24,26 @@ pub const SINK_TYPE: &str = "s3blobstore";
 const CONTENT_TYPE: &str = "text/plain";
 const CONTENT_ENCODING: &str = "gzip";
 
+const STORED: &str = "stored";
+const ALREADY_STORED: &str = "already_stored";
+const DIFFERENT_CONTENT: &str = "different_content";
+const UNREADABLE: &str = "unreadable";
+
+static BLOBS: std::sync::LazyLock<prometheus::CounterVec> = std::sync::LazyLock::new(|| {
+    crate::metrics::counter_vec(
+        "xatu_s3blobstore_blobs_total",
+        "Blobs handled, by output, network and result (stored, already_stored: the same blob was \
+         there, different_content: another blob was there and both are kept, unreadable: an object \
+         that does not decode was there and both are kept)",
+        &["output", "network", "result"],
+    )
+});
+
 /// The `s3blobstore` sink config: the S3 client settings plus the object key
 /// layout `<keyPrefix><network>/<versioned_hash><keySuffix>` and upload concurrency.
+/// A stored object is never replaced. A blob whose content differs from the one stored
+/// under its versioned hash goes to `<versioned_hash>.<sha256 of the blob><keySuffix>`,
+/// and so does one whose stored object does not decode.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
@@ -154,33 +175,96 @@ impl S3BlobStoreSink {
             );
         }
         let blob = blob.to_owned();
-        let body = tokio::task::spawn_blocking(crate::logging::in_task_context_blocking(move || {
-            super::http::gzip(blob.as_bytes())
+        let (blob, body) = tokio::task::spawn_blocking(crate::logging::in_task_context_blocking(move || {
+            super::http::gzip(blob.as_bytes()).map(|body| (blob, body))
         }))
         .await?
         .map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
-        let key = format!("{}{network}/{versioned_hash}{}", self.key_prefix, self.key_suffix);
-        let attributes = Attributes::from_iter([
-            (Attribute::ContentType, CONTENT_TYPE),
-            (Attribute::ContentEncoding, CONTENT_ENCODING),
-        ]);
-        self.store
-            .put_opts(
-                &Path::from(key.as_str()),
-                body.into(),
-                PutOptions {
-                    attributes,
-                    ..PutOptions::default()
-                },
-            )
-            .await
-            .map_err(|e| {
-                anyhow!(
-                    "uploading blob {key}: putting object {key:?} to bucket {:?}: {e}",
-                    self.bucket
-                )
-            })?;
+        let body = PutPayload::from(body);
+        let object = format!("{}{network}/{versioned_hash}", self.key_prefix);
+        let key = format!("{object}{}", self.key_suffix);
+        if self.create(&key, body.clone()).await? {
+            self.count(network, STORED);
+            return Ok(());
+        }
+        let result = match self.stored_blob(&key).await? {
+            Some(stored) if stored == blob => {
+                self.count(network, ALREADY_STORED);
+                return Ok(());
+            }
+            Some(_) => DIFFERENT_CONTENT,
+            None => UNREADABLE,
+        };
+        let content = hex::decode(blob.trim_start_matches("0x"))
+            .map_err(|e| anyhow!("decoding blob {versioned_hash}: {e}"))?;
+        let conflict_key = format!(
+            "{object}.{}{}",
+            hex::encode(Sha256::digest(&content)),
+            self.key_suffix
+        );
+        self.create(&conflict_key, body).await?;
+        self.count(network, result);
+        let message = if result == UNREADABLE {
+            "Stored blob does not decode; it is kept and the new one is stored next to it"
+        } else {
+            "Blob differs from the one stored under its versioned hash; both are kept"
+        };
+        tracing::error!(
+            output_name = self.name,
+            output_type = SINK_TYPE,
+            network,
+            versioned_hash,
+            key,
+            conflict_key,
+            "{message}"
+        );
         Ok(())
+    }
+
+    /// Whether the object was written; false when one already exists under the key.
+    async fn create(&self, key: &str, body: PutPayload) -> Result<bool> {
+        let options = PutOptions {
+            mode: PutMode::Create,
+            attributes: Attributes::from_iter([
+                (Attribute::ContentType, CONTENT_TYPE),
+                (Attribute::ContentEncoding, CONTENT_ENCODING),
+            ]),
+            ..PutOptions::default()
+        };
+        match self.store.put_opts(&Path::from(key), body, options).await {
+            Ok(_) => Ok(true),
+            Err(object_store::Error::AlreadyExists { .. }) => Ok(false),
+            Err(e) => bail!(
+                "uploading blob {key}: putting object {key:?} to bucket {:?}: {e}",
+                self.bucket
+            ),
+        }
+    }
+
+    /// The first line of the object, or `None` when it does not decode.
+    async fn stored_blob(&self, key: &str) -> Result<Option<String>> {
+        let read = async { self.store.get(&Path::from(key)).await?.bytes().await };
+        let stored = read
+            .await
+            .map_err(|e| anyhow!("reading object {key:?} from bucket {:?}: {e}", self.bucket))?;
+        tokio::task::spawn_blocking(move || {
+            let mut text = String::new();
+            flate2::read::MultiGzDecoder::new(&stored[..])
+                .read_to_string(&mut text)
+                .ok()
+                .and_then(|_| text.lines().next().map(|line| line.trim().to_owned()))
+        })
+        .await
+        .map_err(Into::into)
+    }
+
+    /// Exports every result of the network, so a zero `different_content` differs from no uploads.
+    fn count(&self, network: &str, result: &str) {
+        for known in [STORED, ALREADY_STORED, DIFFERENT_CONTENT, UNREADABLE] {
+            BLOBS
+                .with_label_values(&[self.name.as_str(), network, known])
+                .inc_by(f64::from(u8::from(known == result)));
+        }
     }
 }
 

@@ -3,6 +3,7 @@ syntax = "proto3";
 package clickhouse.v1;
 
 import "common.proto";
+import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
@@ -22,6 +23,10 @@ message CanonicalBeaconValidatorsPqKeys {
   string vrf_root = 16;
   // Ethereum network name
   string meta_network_name = 17;
+  // The execution address the validator withdraws to, which replaces its withdrawal credentials
+  google.protobuf.StringValue execution_address = 18;
+  // The highest effective balance the validator can have, in gwei. Its balance above this is swept to the execution address
+  google.protobuf.UInt64Value max_effective_balance = 19;
 }
 
 // Request for listing canonical_beacon_validators_pq_keys records
@@ -44,6 +49,10 @@ message ListCanonicalBeaconValidatorsPqKeysRequest {
   UInt32Filter epoch = 6;
   // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
   UInt32Filter epoch_start_date_time = 7;
+  // Filter by execution_address - The execution address the validator withdraws to, which replaces its withdrawal credentials (optional)
+  NullableStringFilter execution_address = 8;
+  // Filter by max_effective_balance - The highest effective balance the validator can have, in gwei. Its balance above this is swept to the execution address (optional)
+  NullableUInt64Filter max_effective_balance = 9;
 
   // The maximum number of canonical_beacon_validators_pq_keys to return.
   // If unspecified, at most 100 items will be returned.

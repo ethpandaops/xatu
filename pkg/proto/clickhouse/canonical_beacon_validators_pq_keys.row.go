@@ -3,6 +3,10 @@
 
 package clickhouse
 
+import (
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
+)
+
 // CanonicalBeaconValidatorsPqKeysRow is a ClickHouse-scannable result row for the canonical_beacon_validators_pq_keys table.
 // Field types match the SELECT column expressions produced by
 // BuildListCanonicalBeaconValidatorsPqKeysQuery and BuildGetCanonicalBeaconValidatorsPqKeysQuery: DateTime columns are unix
@@ -17,6 +21,8 @@ type CanonicalBeaconValidatorsPqKeysRow struct {
 	XmssPubkey string `ch:"xmss_pubkey" json:"xmss_pubkey"`
 	VrfRoot string `ch:"vrf_root" json:"vrf_root"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	ExecutionAddress *string `ch:"execution_address" json:"execution_address"`
+	MaxEffectiveBalance *uint64 `ch:"max_effective_balance" json:"max_effective_balance"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -35,5 +41,11 @@ func (r *CanonicalBeaconValidatorsPqKeysRow) ToProto() *CanonicalBeaconValidator
 	p.XmssPubkey = r.XmssPubkey
 	p.VrfRoot = r.VrfRoot
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.ExecutionAddress != nil {
+		p.ExecutionAddress = wrapperspb.String(*r.ExecutionAddress)
+	}
+	if r.MaxEffectiveBalance != nil {
+		p.MaxEffectiveBalance = wrapperspb.UInt64(*r.MaxEffectiveBalance)
+	}
 	return p
 }

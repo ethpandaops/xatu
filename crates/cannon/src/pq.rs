@@ -13,7 +13,7 @@ use xatu_proto::xatu::{
 
 use crate::{
     beacon::E,
-    convert::root,
+    convert::{address, root},
     events::Ctx,
     gloas::StateInput,
     util::{boolv, hex0x, u64v},
@@ -47,6 +47,8 @@ pub(crate) struct PqEpochState {
 pub(crate) struct ValidatorKey {
     pub(crate) xmss_pubkey: String,
     pub(crate) vrf_root: String,
+    pub(crate) execution_address: String,
+    pub(crate) max_effective_balance: u64,
 }
 
 impl PqEpochState {
@@ -73,6 +75,8 @@ impl PqEpochState {
                 .map(|v| ValidatorKey {
                     xmss_pubkey: hex0x(pubkey_xmss_bytes(&v.pubkey).as_bytes()),
                     vrf_root: hex0x(v.vrf_root.as_slice()),
+                    execution_address: address(&v.execution_address),
+                    max_effective_balance: v.max_effective_balance,
                 })
                 .collect(),
             validator_preregistrations: Vec::new(),
@@ -328,6 +332,8 @@ pub(crate) fn validator_pq_keys(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec
             index: u64v(index as u64),
             xmss_pubkey: key.xmss_pubkey.clone(),
             vrf_root: key.vrf_root.clone(),
+            execution_address: key.execution_address.clone(),
+            max_effective_balance: u64v(key.max_effective_balance),
         })
         .collect();
     if validators.is_empty() {
@@ -482,6 +488,8 @@ mod tests {
                 vrf_root:
                     "0xaf1b1df5f6e1c2035e3c3e592a55fc80653e71655aed29ed4fe58d4666086166757f311111507693"
                         .to_string(),
+                execution_address: address(&"0x18aec82e052605ec708ba87f06c45ae36323a5ec".parse().unwrap()),
+                max_effective_balance: 1_464_450_120_889_118_678,
             }
         );
     }
@@ -632,6 +640,8 @@ mod tests {
         let key = |k: u8, v: u8| ValidatorKey {
             xmss_pubkey: format!("0x{}", format!("{k:02x}").repeat(40)),
             vrf_root: format!("0x{}", format!("{v:02x}").repeat(40)),
+            execution_address: format!("0x{}", "11".repeat(20)),
+            max_effective_balance: 2048 * GWEI,
         };
         let previous = [key(1, 1), key(2, 2), key(3, 3)];
         let current = [key(1, 1), key(2, 9), key(3, 3), key(4, 4)];

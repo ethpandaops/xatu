@@ -2,7 +2,7 @@
 
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::column::{Col, Column, DateTime, Push, Sink, StrCol};
+use crate::route::column::{Col, Column, DateTime, Nullable, Push, Sink, StrCol};
 use crate::route::meta::MetaView;
 
 pub(crate) const TABLE: &str = "canonical_beacon_validators_pq_keys";
@@ -16,6 +16,8 @@ pub(crate) struct Batch {
     pub(crate) xmss_pubkey: StrCol,
     pub(crate) vrf_root: StrCol,
     pub(crate) meta_network_name: StrCol,
+    pub(crate) execution_address: Nullable<StrCol>,
+    pub(crate) max_effective_balance: Nullable<Col<u64>>,
     pub(crate) rows: usize,
 }
 
@@ -39,6 +41,8 @@ impl crate::route::GeneratedBatch for Batch {
         "xmss_pubkey",
         "vrf_root",
         "meta_network_name",
+        "execution_address",
+        "max_effective_balance",
     ];
 
     fn rows(&self) -> usize {
@@ -54,6 +58,9 @@ impl crate::route::GeneratedBatch for Batch {
         self.xmss_pubkey.encode_into(&mut b, "xmss_pubkey")?;
         self.vrf_root.encode_into(&mut b, "vrf_root")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
+        self.execution_address.encode_into(&mut b, "execution_address")?;
+        self.max_effective_balance
+            .encode_into(&mut b, "max_effective_balance")?;
         Ok(b)
     }
 
@@ -70,6 +77,8 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("xmss_pubkey".into(), self.xmss_pubkey.snap(i));
                 r.insert("vrf_root".into(), self.vrf_root.snap(i));
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
+                r.insert("execution_address".into(), self.execution_address.snap(i));
+                r.insert("max_effective_balance".into(), self.max_effective_balance.snap(i));
                 r
             })
             .collect()
@@ -123,6 +132,10 @@ impl Flatten for Batch {
             self.index.push(u64v(x.index.as_ref()) as u32);
             self.xmss_pubkey.push(x.xmss_pubkey.as_str());
             self.vrf_root.push(x.vrf_root.as_str());
+            self.execution_address
+                .push(nonempty(x.execution_address.as_str()));
+            self.max_effective_balance
+                .push(x.max_effective_balance.as_ref().map(|v| v.value));
             self.append_metadata(event);
             self.rows += 1;
         }

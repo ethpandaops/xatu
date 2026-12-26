@@ -642,6 +642,8 @@ tables:
       index: item.index
       xmss_pubkey: item.xmss_pubkey
       vrf_root: item.vrf_root
+      execution_address: item.execution_address
+      max_effective_balance: item.max_effective_balance
   canonical_beacon_validators_pubkeys:
     events: [BEACON_API_ETH_V1_BEACON_VALIDATORS]
     payload: eth_v1_validators

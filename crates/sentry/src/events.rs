@@ -174,6 +174,11 @@ impl RawAttestation {
     }
 }
 
+fn only_set_bit(bits: &[u8], length: usize) -> Option<usize> {
+    let mut set = (0..length).filter(|i| bits[i / 8] & (1 << (i % 8)) != 0);
+    set.next().filter(|_| set.next().is_none())
+}
+
 pub(crate) fn attestation(
     beacon: &BeaconNode,
     w: &Wallclock,
@@ -191,24 +196,28 @@ pub(crate) fn attestation(
         anyhow::bail!("invalid aggregation bits");
     }
     let length = (bits.len() - 1) * 8 + (7 - last.leading_zeros() as usize);
-    let set: Vec<usize> = (0..length)
-        .filter(|i| bits[i / 8] & (1 << (i % 8)) != 0)
-        .collect();
     let electra = a.committee_bits.is_some();
     let signature = signature_hex(&a.signature)?;
     let d = &a.data;
-    let attesting = if set.len() == 1 {
-        let pos = set[0] as u64;
-        let epoch = w.epoch_of_slot(d.slot.as_u64());
-        beacon
-            .validator_index(epoch, d.slot.as_u64(), d.index, pos)
-            .map(|index| AttestingValidatorV2 {
-                committee_index: u64v(pos),
-                index: u64v(index),
-            })
-    } else {
-        None
+    let committee = match &a.committee_bits {
+        Some(committee_bits) => {
+            let committee_bits = decode_hex(committee_bits, "committee bits")?;
+            only_set_bit(&committee_bits, committee_bits.len() * 8).map(|i| i as u64)
+        }
+        None => Some(d.index),
     };
+    let attesting = only_set_bit(&bits, length)
+        .zip(committee)
+        .and_then(|(pos, committee)| {
+            let pos = pos as u64;
+            let slot = d.slot.as_u64();
+            beacon
+                .validator_index(w.epoch_of_slot(slot), slot, committee, pos)
+                .map(|index| AttestingValidatorV2 {
+                    committee_index: u64v(pos),
+                    index: u64v(index),
+                })
+        });
     Ok(Converted {
         name: Name::BeaconApiEthV1EventsAttestationV2,
         data: Data::EthV1EventsAttestationV2(ev1::AttestationV2 {
@@ -843,6 +852,49 @@ mod tests {
             panic!()
         };
         assert_eq!(p.signature, "0xaba...babab");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lone_attester_is_looked_up_in_the_committee_it_attested_in() {
+        use crate::beacon::tests::{clock_after_genesis, mock_beacon, validator};
+
+        let (clock, genesis_time) = clock_after_genesis(Duration::from_secs(1000));
+        let cfg = EthereumConfig {
+            beacon_node_address: mock_beacon(genesis_time).await,
+            override_network_name: "mocknet".into(),
+            ..Default::default()
+        };
+        let (beacon, _duties) = BeaconNode::with_clock(&cfg, true, false, clock).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let w = beacon.wallclock().unwrap().clone();
+        let slot = w.current_slot();
+        let attester = |index: u64, aggregation_bits: &str, committee_bits: Option<&str>| {
+            let committee_bits =
+                committee_bits.map_or_else(String::new, |b| format!(r#","committee_bits":"{b}""#));
+            let raw = format!(
+                r#"{{"aggregation_bits":"{aggregation_bits}","data":{},"signature":"{}"{committee_bits}}}"#,
+                data(slot).replace(r#""index":"0""#, &format!(r#""index":"{index}""#)),
+                sig()
+            );
+            let a: RawAttestation = serde_json::from_str(&raw).unwrap();
+            let Some(AdditionalData::EthV1EventsAttestationV2(extra)) =
+                attestation(&beacon, &w, w.now(), &a).unwrap().extra
+            else {
+                panic!()
+            };
+            extra.attesting_validator.map(|v| v.index.unwrap().value)
+        };
+
+        let second_committee = Some("0x0200000000000000");
+        let both_committees = Some("0x0300000000000000");
+        let first_committee = Some("0x0100000000000000");
+        assert_eq!(attester(0, "0x06", second_committee), Some(validator(slot, 1, 1)));
+        assert_eq!(attester(1, "0x05", first_committee), Some(validator(slot, 0, 0)));
+        assert_eq!(attester(1, "0x05", None), Some(validator(slot, 1, 0)));
+        assert_eq!(attester(0, "0x07", second_committee), None);
+        assert_eq!(attester(0, "0x12", both_committees), None);
     }
 
     #[test]

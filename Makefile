@@ -9,6 +9,7 @@ clickhouse-routes:
 .PHONY: docker
 # Build the local xatu image.
 docker:
+	./hack/lighthouse.sh
 	docker build -t ethpandaops/xatu:local .
 
 # The protoc plugins buf.gen.yaml runs, pinned to the versions it used as

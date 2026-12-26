@@ -7,8 +7,8 @@ use eth2::types::{
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use ssz::Encode;
 use types::{
-    AttestationData, Hash256, PayloadAttestationMessage, SignedContributionAndProof,
-    SignedExecutionPayloadBid, SignedProposerPreferences, SignedVoluntaryExit,
+    AttestationData, ExecutionPayloadBid, Hash256, PayloadAttestationData, ProposerPreferences,
+    SignedContributionAndProof, SignedVoluntaryExit,
 };
 use xatu_common::bytes::hex0x;
 use xatu_ethereum::wallclock::Wallclock;
@@ -731,15 +731,38 @@ pub(crate) fn head_v2(w: &Wallclock, now: SystemTime, h: &HeadV2) -> Converted {
     }
 }
 
+/// A message with its BLS signature before PQ or its XMSS signature from PQ on.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Signed<T> {
+    pub(crate) message: T,
+    signature: String,
+}
+
+/// A payload attestation message with its BLS signature before PQ or its XMSS signature from PQ on.
+#[derive(Debug, Deserialize)]
+pub(crate) struct PayloadAttestationMessage {
+    #[serde(deserialize_with = "quoted_u64")]
+    validator_index: u64,
+    data: PayloadAttestationData,
+    signature: String,
+}
+
+fn bls_or_xmss_signature(signature: &str) -> anyhow::Result<String> {
+    signature_hex(signature, &[BLS_SIGNATURE_LEN, XMSS_SIGNATURE_LEN])
+}
+
 pub(crate) fn execution_payload_bid(
     w: &Wallclock,
     now: SystemTime,
-    b: &SignedExecutionPayloadBid<Spec>,
-) -> Converted {
+    b: &Signed<ExecutionPayloadBid<Spec>>,
+) -> anyhow::Result<Converted> {
     let slot = b.message.slot.as_u64();
-    Converted {
+    Ok(Converted {
         name: Name::BeaconApiEthV1EventsExecutionPayloadBid,
-        data: Data::EthV1EventsExecutionPayloadBid(block::signed_bid(b)),
+        data: Data::EthV1EventsExecutionPayloadBid(block::bid(
+            &b.message,
+            bls_or_xmss_signature(&b.signature)?,
+        )),
         extra: Some(AdditionalData::EthV1EventsExecutionPayloadBid(
             AdditionalEthV1EventsExecutionPayloadBidData {
                 slot: Some(w.slot_v2(slot, true)),
@@ -747,21 +770,21 @@ pub(crate) fn execution_payload_bid(
                 propagation: Some(w.propagation(now, slot)),
             },
         )),
-    }
+    })
 }
 
 pub(crate) fn payload_attestation(
     w: &Wallclock,
     now: SystemTime,
     m: &PayloadAttestationMessage,
-) -> Converted {
+) -> anyhow::Result<Converted> {
     let slot = m.data.slot.as_u64();
-    Converted {
+    Ok(Converted {
         name: Name::BeaconApiEthV1EventsPayloadAttestation,
         data: Data::EthV1EventsPayloadAttestation(ev1::PayloadAttestationMessage {
             validator_index: u64v(m.validator_index),
             data: block::payload_attestation_data(&m.data),
-            signature: hex0x(&m.signature.serialize()),
+            signature: bls_or_xmss_signature(&m.signature)?,
         }),
         extra: Some(AdditionalData::EthV1EventsPayloadAttestation(
             AdditionalEthV1EventsPayloadAttestationData {
@@ -770,17 +793,17 @@ pub(crate) fn payload_attestation(
                 propagation: Some(w.propagation(now, slot)),
             },
         )),
-    }
+    })
 }
 
 pub(crate) fn proposer_preferences(
     w: &Wallclock,
     now: SystemTime,
-    p: &SignedProposerPreferences,
-) -> Converted {
+    p: &Signed<ProposerPreferences>,
+) -> anyhow::Result<Converted> {
     let m = &p.message;
     let slot = m.proposal_slot.as_u64();
-    Converted {
+    Ok(Converted {
         name: Name::BeaconApiEthV1EventsProposerPreferences,
         data: Data::EthV1EventsProposerPreferences(ev1::SignedProposerPreferences {
             message: Some(ev1::ProposerPreferences {
@@ -790,7 +813,7 @@ pub(crate) fn proposer_preferences(
                 target_gas_limit: u64v(m.target_gas_limit),
                 dependent_root: root(&m.dependent_root),
             }),
-            signature: hex0x(&p.signature.serialize()),
+            signature: bls_or_xmss_signature(&p.signature)?,
         }),
         extra: Some(AdditionalData::EthV1EventsProposerPreferences(
             AdditionalEthV1EventsProposerPreferencesData {
@@ -799,7 +822,7 @@ pub(crate) fn proposer_preferences(
                 propagation: Some(w.propagation(now, slot)),
             },
         )),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -830,15 +853,68 @@ mod tests {
     }
 
     #[test]
-    fn signatures_that_are_not_curve_points_are_kept() {
+    fn payload_attestations_keep_their_bls_or_xmss_signature() {
+        let w = Wallclock::new(1000, Duration::from_secs(12), 32);
+        let message = |version: &str, signature: &str| {
+            let raw = format!(
+                r#"{{"version":"{version}","data":{{"validator_index":"7","data":{{"beacon_block_root":"{ROOT}","slot":"9","payload_present":true,"blob_data_available":false}},"signature":"{signature}"}}}}"#
+            );
+            let m: PayloadAttestationMessage = versioned(&raw).unwrap();
+            payload_attestation(&w, UNIX_EPOCH, &m).map(|c| match c.data {
+                Data::EthV1EventsPayloadAttestation(p) => p.signature,
+                other => panic!("{other:?}"),
+            })
+        };
+        let xmss = format!("0x{}", "cd".repeat(2264));
+
+        assert_eq!(message("gloas", &sig()).unwrap(), sig());
+        assert_eq!(message("izar", &xmss).unwrap(), xmss);
+        assert!(message("izar", "0xabcd").is_err());
+    }
+
+    #[test]
+    fn execution_payload_bids_keep_their_xmss_signature() {
+        let w = Wallclock::new(1000, Duration::from_secs(12), 32);
+        let block: serde_json::Value = serde_json::from_str(include_str!(
+            "../../ethereum/tests/fixtures/izar/signed_beacon_block.api.json"
+        ))
+        .unwrap();
+        let mut bid = block["data"]["message"]["body"]["signed_execution_payload_bid"].clone();
+        let xmss = format!("0x{}", "cd".repeat(2264));
+        bid["signature"] = xmss.clone().into();
+        let raw = serde_json::json!({"version": "izar", "data": bid}).to_string();
+
+        let b: Signed<ExecutionPayloadBid<Spec>> = versioned(&raw).unwrap();
+        let Data::EthV1EventsExecutionPayloadBid(got) =
+            execution_payload_bid(&w, UNIX_EPOCH, &b).unwrap().data
+        else {
+            panic!()
+        };
+
+        assert_eq!(got.signature, xmss);
+        assert_eq!(
+            got.message.unwrap().block_hash,
+            bid["message"]["block_hash"].as_str().unwrap()
+        );
+    }
+
+    #[test]
+    fn proposer_preferences_keep_their_xmss_signature() {
+        let w = Wallclock::new(1000, Duration::from_secs(12), 32);
+        let xmss = format!("0x{}", "cd".repeat(2264));
         let raw = format!(
-            r#"{{"version":"gloas","data":{{"validator_index":"7","data":{{"beacon_block_root":"{ROOT}","slot":"9","payload_present":true,"blob_data_available":false}},"signature":"{}"}}}}"#,
-            sig()
+            r#"{{"version":"izar","data":{{"message":{{"dependent_root":"{ROOT}","proposal_slot":"40","validator_index":"7","fee_recipient":"0x{}","target_gas_limit":"60000000"}},"signature":"{xmss}"}}}}"#,
+            "11".repeat(20)
         );
 
-        let m: PayloadAttestationMessage = versioned(&raw).unwrap();
+        let p: Signed<ProposerPreferences> = versioned(&raw).unwrap();
+        let Data::EthV1EventsProposerPreferences(p) = proposer_preferences(&w, UNIX_EPOCH, &p).unwrap().data
+        else {
+            panic!()
+        };
 
-        assert_eq!(hex0x(&m.signature.serialize()), sig());
+        assert_eq!(p.signature, xmss);
+        assert_eq!(p.message.unwrap().proposal_slot.unwrap().value, 40);
     }
 
     #[test]

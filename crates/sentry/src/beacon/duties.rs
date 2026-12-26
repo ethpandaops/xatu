@@ -8,7 +8,7 @@ use anyhow::{Result, anyhow, bail};
 use eth2::types::{CommitteeData, StateId};
 use types::Epoch;
 use xatu_ethereum::{
-    beacon::{ProposerDuty, proposer_duties},
+    beacon::{ProposerDuty, is_status, proposer_duties},
     wallclock::Wallclock,
 };
 
@@ -232,6 +232,11 @@ impl BeaconNode {
             .await
             .map_err(|e| {
                 tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committees");
+                // Lodestar answers 400 while its head state is more than an epoch from the requested one, as
+                // when the chain has no recent blocks: the duties are ready without committees until it serves them.
+                if is_status(&e, &[400]) {
+                    self.committees_unsupported.store(true, Ordering::Relaxed);
+                }
                 anyhow!(e)
             })?;
         // A beacon node without the committees endpoint (ethlambda) answers 404: the duties are ready without

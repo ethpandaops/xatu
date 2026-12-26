@@ -71,6 +71,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev mold zstd
+      - name: Check out the patched Lighthouse
+        run: ./hack/lighthouse.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-${{ matrix.arch }}-${{ hashFiles('Cargo.toml') }}

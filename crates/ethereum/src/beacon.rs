@@ -123,13 +123,14 @@ pub struct ChainConfig {
 }
 
 impl ChainConfig {
-    /// The slot duration is `SECONDS_PER_SLOT`, or `SLOT_DURATION_MS` when the
-    /// spec has no `SECONDS_PER_SLOT`. A missing `DEPOSIT_CHAIN_ID` is 0.
+    /// The slot duration is `SLOT_DURATION_MS`, or `SECONDS_PER_SLOT` when the spec has no
+    /// `SLOT_DURATION_MS`. Lodestar serves the deprecated `SECONDS_PER_SLOT` at its preset's
+    /// default when the network's config sets only `SLOT_DURATION_MS`. A missing `DEPOSIT_CHAIN_ID` is 0.
     pub fn from_spec(spec: &HashMap<String, Value>) -> Result<Self> {
-        let slot_duration = spec_u64(spec, "SECONDS_PER_SLOT")
-            .map(Duration::from_secs)
-            .or_else(|| spec_u64(spec, "SLOT_DURATION_MS").map(Duration::from_millis))
-            .ok_or_else(|| anyhow!("spec has no SECONDS_PER_SLOT"))?;
+        let slot_duration = spec_u64(spec, "SLOT_DURATION_MS")
+            .map(Duration::from_millis)
+            .or_else(|| spec_u64(spec, "SECONDS_PER_SLOT").map(Duration::from_secs))
+            .ok_or_else(|| anyhow!("spec has no SLOT_DURATION_MS or SECONDS_PER_SLOT"))?;
         if slot_duration.is_zero() {
             bail!("spec has a slot duration of 0");
         }
@@ -223,5 +224,20 @@ mod tests {
         let one_ms =
             ChainConfig::from_spec(&spec(&[("SLOT_DURATION_MS", "1"), ("SLOTS_PER_EPOCH", "32")])).unwrap();
         assert_eq!(one_ms.slot_duration, Duration::from_millis(1));
+    }
+
+    #[test]
+    fn the_slot_duration_is_not_lodestars_default_seconds_per_slot() {
+        let lodestar = ChainConfig::from_spec(&spec(&[
+            ("SECONDS_PER_SLOT", "12"),
+            ("SLOT_DURATION_MS", "4000"),
+            ("SLOTS_PER_EPOCH", "32"),
+        ]))
+        .unwrap();
+        assert_eq!(lodestar.slot_duration, Duration::from_secs(4));
+
+        let older =
+            ChainConfig::from_spec(&spec(&[("SECONDS_PER_SLOT", "6"), ("SLOTS_PER_EPOCH", "8")])).unwrap();
+        assert_eq!(older.slot_duration, Duration::from_secs(6));
     }
 }

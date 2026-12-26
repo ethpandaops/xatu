@@ -6,12 +6,12 @@ use types::{
     Address, AttestationRef, AttesterSlashingRef, BeaconBlockBodyAltair, BeaconBlockBodyBase,
     BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
     BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockBodyPq, BeaconBlockRef, BuilderDepositRequest,
-    BuilderExitRequest, ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec,
-    ExecutionPayloadBid, ExecutionPayloadGloas, ExecutionRequestsElectra, ExecutionRequestsGloas,
-    ExecutionRequestsPq, Hash256, IndexedAttestationPq, IndexedAttestationRef, KzgCommitment,
-    PayloadAttestation, PayloadAttestationData, SignedBeaconBlockHeaderPq, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedExecutionPayloadBidPq, SignedVoluntaryExit, SyncAggregate, Withdrawal,
-    WithdrawalRequest, XmssSignature,
+    BuilderExitRequest, BuilderPqRegistrationRequest, ConsolidationRequest, Deposit, DepositRequest,
+    Eth1Data, EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ExecutionRequestsElectra,
+    ExecutionRequestsGloas, ExecutionRequestsPq, Hash256, IndexedAttestationPq, IndexedAttestationRef,
+    KzgCommitment, PayloadAttestation, PayloadAttestationData, SignedBeaconBlockHeaderPq,
+    SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedExecutionPayloadBidPq, SignedVoluntaryExit,
+    SyncAggregate, ValidatorPqRegistrationRequest, Withdrawal, WithdrawalRequest, XmssSignature,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -251,9 +251,9 @@ pub fn heze_execution_requests<E: EthSpec>(r: &heze::ExecutionRequests<E>) -> ev
     }
 }
 
-/// A Heze validator PQ registration request.
+/// A validator PQ registration request.
 pub fn validator_pq_registration(
-    r: &heze::ValidatorPqRegistrationRequest,
+    r: &ValidatorPqRegistrationRequest,
 ) -> ev1::HezeValidatorPqRegistrationRequest {
     ev1::HezeValidatorPqRegistrationRequest {
         source_address: sv(checksum(&r.source_address)),
@@ -262,14 +262,12 @@ pub fn validator_pq_registration(
     }
 }
 
-/// A Heze builder PQ registration request.
-pub fn builder_pq_registration(
-    r: &heze::BuilderPqRegistrationRequest,
-) -> ev1::HezeBuilderPqRegistrationRequest {
+/// A builder PQ registration request.
+pub fn builder_pq_registration(r: &BuilderPqRegistrationRequest) -> ev1::HezeBuilderPqRegistrationRequest {
     ev1::HezeBuilderPqRegistrationRequest {
         source_address: sv(checksum(&r.source_address)),
         builder_pubkey: sv(hex0x(&r.builder_pubkey.serialize())),
-        pq_data: sv(hex0x(&r.pq_data)),
+        pq_data: sv(hex0x(r.pq_data.as_slice())),
     }
 }
 
@@ -301,7 +299,8 @@ pub fn signed_bid_pq<E: EthSpec>(b: &SignedExecutionPayloadBidPq<E>) -> ev1::Sig
     bid(&b.message, hex0x(b.signature.as_bytes()))
 }
 
-fn bid<E: EthSpec>(m: &ExecutionPayloadBid<E>, signature: String) -> ev1::SignedExecutionPayloadBid {
+/// An execution payload bid with its signature as hex.
+pub fn bid<E: EthSpec>(m: &ExecutionPayloadBid<E>, signature: String) -> ev1::SignedExecutionPayloadBid {
     ev1::SignedExecutionPayloadBid {
         message: Some(ev1::ExecutionPayloadBid {
             parent_block_hash: root(&m.parent_block_hash.into_root()),
@@ -524,8 +523,8 @@ fn xmss_signatures(signatures: &[XmssSignature]) -> Vec<String> {
     signatures.iter().map(|s| hex0x(s.as_bytes())).collect()
 }
 
-/// PQ execution requests: the Gloas requests plus the PQ registrations, preregistrations and
-/// voluntary exits.
+/// PQ execution requests: the Gloas requests plus the PQ registrations. PQ has no preregistrations
+/// and no voluntary exit requests.
 pub fn pq_execution_requests<E: EthSpec>(r: &ExecutionRequestsPq<E>) -> ev2::ExecutionRequestsPq {
     let shared = pq_envelope_execution_requests(r);
     ev2::ExecutionRequestsPq {
@@ -534,30 +533,9 @@ pub fn pq_execution_requests<E: EthSpec>(r: &ExecutionRequestsPq<E>) -> ev2::Exe
         consolidations: shared.consolidations,
         builder_deposits: shared.builder_deposits,
         builder_exits: shared.builder_exits,
-        validator_preregistrations: r
-            .validator_preregistrations
-            .iter()
-            .map(|p| ev2::ValidatorPreregistrationRequestPq {
-                pubkey: sv(hex0x(p.pubkey.as_bytes())),
-                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
-                vrf_root: sv(hex0x(p.vrf_root.as_slice())),
-            })
-            .collect(),
-        builder_preregistrations: r
-            .builder_preregistrations
-            .iter()
-            .map(|p| ev2::BuilderPreregistrationRequestPq {
-                pubkey: sv(hex0x(p.pubkey.as_bytes())),
-                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
-            })
-            .collect(),
-        voluntary_exits: r
-            .voluntary_exits
-            .iter()
-            .map(|e| ev2::VoluntaryExitRequestPq {
-                pubkey: sv(hex0x(e.pubkey.as_bytes())),
-            })
-            .collect(),
+        validator_preregistrations: Vec::new(),
+        builder_preregistrations: Vec::new(),
+        voluntary_exits: Vec::new(),
         validator_pq_registrations: shared.validator_pq_registrations,
         builder_pq_registrations: shared.builder_pq_registrations,
     }
@@ -572,20 +550,12 @@ pub fn pq_envelope_execution_requests<E: EthSpec>(
         validator_pq_registrations: r
             .validator_pq_registrations
             .iter()
-            .map(|p| ev1::HezeValidatorPqRegistrationRequest {
-                source_address: sv(checksum(&p.source_address)),
-                validator_pubkey: sv(hex0x(&p.validator_pubkey.serialize())),
-                pq_data: sv(hex0x(&p.pq_data)),
-            })
+            .map(validator_pq_registration)
             .collect(),
         builder_pq_registrations: r
             .builder_pq_registrations
             .iter()
-            .map(|p| ev1::HezeBuilderPqRegistrationRequest {
-                source_address: sv(checksum(&p.source_address)),
-                builder_pubkey: sv(hex0x(&p.builder_pubkey.serialize())),
-                pq_data: sv(hex0x(p.pq_data.as_slice())),
-            })
+            .map(builder_pq_registration)
             .collect(),
         ..requests(
             r.deposits.iter(),

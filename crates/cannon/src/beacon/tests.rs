@@ -251,8 +251,8 @@ fn block_root_matches_canonical_root_for_every_fork() {
     for fork in ForkName::list_all() {
         let spec = fork.make_genesis_spec(ChainSpec::mainnet());
         let message = BeaconBlock::<E>::empty(&spec);
-        let mut block = if fork == ForkName::Pq {
-            SignedBeaconBlock::from_block_pq(message, types::XmssSignature::empty())
+        let mut block = if fork == ForkName::Izar {
+            SignedBeaconBlock::from_block_izar(message, types::XmssSignature::empty())
         } else {
             SignedBeaconBlock::from_block(message, bls::Signature::empty())
         }

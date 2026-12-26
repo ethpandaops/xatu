@@ -60,7 +60,9 @@ impl Deriver {
                     status: crate::util::strv(spec_status(v, Epoch::new(epoch)).to_string()),
                     data: Some(v1::ValidatorData {
                         pubkey: crate::util::strv(v.validator.pubkey.to_lowercase()),
-                        withdrawal_credentials: crate::util::strv(root(&v.validator.withdrawal_credentials)),
+                        withdrawal_credentials: crate::util::strv(
+                            v.validator.withdrawal_credentials.as_ref().map_or_default(root),
+                        ),
                         effective_balance: u64v(v.validator.effective_balance),
                         slashed: boolv(v.validator.slashed),
                         activation_epoch: u64v(v.validator.activation_epoch.as_u64()),
@@ -142,7 +144,7 @@ mod tests {
             status: ValidatorStatus::WithdrawalDone,
             validator: Validator {
                 pubkey: format!("0x{}", "00".repeat(48)),
-                withdrawal_credentials: Hash256::ZERO,
+                withdrawal_credentials: Some(Hash256::ZERO),
                 effective_balance,
                 slashed,
                 activation_eligibility_epoch,
@@ -193,5 +195,41 @@ mod tests {
                 Some("pending_initialized"),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn izar_validators_have_no_withdrawal_credentials() {
+        let izar: ValidatorData = serde_json::from_value(serde_json::json!({
+            "index": "7",
+            "balance": "8192000000000",
+            "status": "active_ongoing",
+            "validator": {
+                "version": "0",
+                "pubkey": format!("0x{}", "AB".repeat(40)),
+                "vrf_root": format!("0x{}", "cd".repeat(40)),
+                "execution_address": format!("0x{}", "11".repeat(20)),
+                "max_effective_balance": "8192000000000",
+                "effective_balance": "8192000000000",
+                "slashed": false,
+                "activation_eligibility_epoch": "0",
+                "activation_epoch": "0",
+                "exit_epoch": "18446744073709551615",
+                "withdrawable_epoch": "18446744073709551615"
+            }
+        }))
+        .unwrap();
+
+        let deriver = deriver(CannonType::BeaconApiEthV1BeaconValidators).await;
+        let Some(Data::EthV1Validators(data)) = deriver.validators_event(EPOCH, &[izar]).data else {
+            unreachable!("validators event");
+        };
+
+        let validator = data.validators[0].data.as_ref().unwrap();
+        assert_eq!(validator.withdrawal_credentials.as_ref().unwrap().value, "");
+        assert_eq!(
+            validator.pubkey.as_ref().unwrap().value,
+            format!("0x{}", "ab".repeat(40))
+        );
+        assert_eq!(validator.effective_balance.unwrap().value, 8_192_000_000_000);
     }
 }

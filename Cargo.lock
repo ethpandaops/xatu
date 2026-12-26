@@ -1813,6 +1813,7 @@ dependencies = [
 [[package]]
 name = "bls"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "alloy-primitives",
  "blst",
@@ -1934,6 +1935,7 @@ dependencies = [
 [[package]]
 name = "builder_types"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "bls",
  "context_deserialize",
@@ -3452,6 +3454,7 @@ dependencies = [
 [[package]]
 name = "eth2"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "bls",
  "builder_types",
@@ -3476,6 +3479,7 @@ dependencies = [
 [[package]]
 name = "eth2_interop_keypairs"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "bls",
  "ethereum_hashing",
@@ -3689,6 +3693,7 @@ dependencies = [
 [[package]]
 name = "fixed_bytes"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "alloy-primitives",
  "safe_arith",
@@ -3756,6 +3761,7 @@ checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 [[package]]
 name = "fork_choice"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "ethereum_ssz",
  "ethereum_ssz_derive",
@@ -4721,6 +4727,7 @@ dependencies = [
 [[package]]
 name = "int_to_bytes"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "bytes",
 ]
@@ -5079,7 +5086,7 @@ dependencies = [
 [[package]]
 name = "keccak256"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=bf2fbc09607809b6f000755e0a2d435c1005b074#bf2fbc09607809b6f000755e0a2d435c1005b074"
+source = "git+https://github.com/leanEthereum/leanVM?rev=9e2be15fa108cebd2b374f20e7e5955af6cacdbf#9e2be15fa108cebd2b374f20e7e5955af6cacdbf"
 
 [[package]]
 name = "konst"
@@ -5099,6 +5106,7 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 [[package]]
 name = "kzg"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "educe",
  "ethereum_hashing",
@@ -5123,7 +5131,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 [[package]]
 name = "lean_xmss"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=bf2fbc09607809b6f000755e0a2d435c1005b074#bf2fbc09607809b6f000755e0a2d435c1005b074"
+source = "git+https://github.com/leanEthereum/leanVM?rev=9e2be15fa108cebd2b374f20e7e5955af6cacdbf#9e2be15fa108cebd2b374f20e7e5955af6cacdbf"
 dependencies = [
  "keccak256",
 ]
@@ -5500,6 +5508,7 @@ dependencies = [
 [[package]]
 name = "lighthouse_version"
 version = "8.4.0-rc.2"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 
 [[package]]
 name = "linux-raw-sys"
@@ -5544,6 +5553,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "logging"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "chrono",
  "logroller",
@@ -5722,6 +5732,7 @@ dependencies = [
 [[package]]
 name = "merkle_proof"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "alloy-primitives",
  "ethereum_hashing",
@@ -5767,6 +5778,7 @@ dependencies = [
 [[package]]
 name = "metrics"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "prometheus 0.13.4",
 ]
@@ -7634,6 +7646,7 @@ dependencies = [
 [[package]]
 name = "pretty_reqwest_error"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "reqwest 0.12.28",
  "sensitive_url",
@@ -7936,6 +7949,7 @@ dependencies = [
 [[package]]
 name = "proto_array"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "ethereum_ssz",
  "ethereum_ssz_derive",
@@ -9787,6 +9801,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "slot_clock"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "metrics 0.2.0",
  "parking_lot",
@@ -9949,6 +9964,7 @@ dependencies = [
 [[package]]
 name = "state_processing"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "bls",
  "educe",
@@ -9973,7 +9989,6 @@ dependencies = [
  "tree_hash",
  "typenum",
  "types",
- "xmss",
 ]
 
 [[package]]
@@ -10076,6 +10091,7 @@ dependencies = [
 [[package]]
 name = "swap_or_not_shuffle"
 version = "0.2.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "alloy-primitives",
  "ethereum_hashing",
@@ -10897,6 +10913,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "types"
 version = "0.2.1"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "alloy-primitives",
  "alloy-rlp",
@@ -10940,7 +10957,6 @@ dependencies = [
  "typenum",
  "xmss",
  "yaml_serde",
- "zeroize",
 ]
 
 [[package]]
@@ -11693,6 +11709,7 @@ dependencies = [
 [[package]]
 name = "workspace_members"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
  "cargo_metadata",
  "quote",
@@ -12340,9 +12357,10 @@ dependencies = [
 [[package]]
 name = "xmss"
 version = "0.1.0"
+source = "git+https://github.com/sigp/lighthouse?rev=fbd087d2ebafcb5944a1e1a80e868efd13f21720#fbd087d2ebafcb5944a1e1a80e868efd13f21720"
 dependencies = [
- "ethereum_hashing",
  "ethereum_ssz",
+ "ethereum_ssz_derive",
  "hex",
  "lean_xmss",
  "serde",

@@ -128,7 +128,7 @@ fn set_fork_epochs(spec: &mut ChainSpec, raw: &HashMap<String, Value>) {
     spec.electra_fork_epoch = fork("ELECTRA");
     spec.fulu_fork_epoch = fork("FULU");
     spec.gloas_fork_epoch = fork("GLOAS");
-    spec.pq_fork_epoch = fork("PQ");
+    spec.izar_fork_epoch = fork("PQ");
     spec.heze_fork_epoch = fork("HEZE");
 }
 

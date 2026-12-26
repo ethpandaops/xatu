@@ -86,7 +86,7 @@ impl Deriver {
                 a.aggregation_bits.iter().collect(),
                 a.committee_bits.iter().collect(),
             ),
-            AttestationRef::Pq(a) => (
+            AttestationRef::Izar(a) => (
                 a.aggregation_bits.iter().collect(),
                 a.committee_bits.iter().collect(),
             ),
@@ -175,14 +175,14 @@ impl Deriver {
                 AttestationRef::Base(_) => (None, String::new(), None),
                 AttestationRef::Electra(a) => (None, ssz_hex(&a.committee_bits), None),
                 AttestationRef::Gloas(a) => (Some(data.index == 1), ssz_hex(&a.committee_bits), None),
-                AttestationRef::Pq(a) => (
+                AttestationRef::Izar(a) => (
                     Some(data.index == 1),
                     ssz_hex(&a.committee_bits),
                     Some(a.signature.len() as u64),
                 ),
             };
             for committee in self.committee_attesters(attestation).await? {
-                let validator_roles = if matches!(attestation, AttestationRef::Pq(_)) {
+                let validator_roles = if matches!(attestation, AttestationRef::Izar(_)) {
                     let roles = self.attesting_roles(&mut roles, block, target).await?;
                     Self::validator_roles(roles, target, &committee.validators)?
                 } else {
@@ -238,7 +238,7 @@ impl Deriver {
     }
 
     pub(super) async fn pq_attestation_summary(&self, block: &Block) -> Result<Vec<DecoratedEvent>> {
-        if !block.block.fork_name_unchecked().pq_enabled() {
+        if !block.block.fork_name_unchecked().izar_enabled() {
             return Ok(Vec::new());
         }
         let ctx = &*self.ctx;
@@ -249,7 +249,7 @@ impl Deriver {
         let mut core = DelaySummary::default();
         let mut orbit = DelaySummary::default();
         for &attestation in &attestations {
-            let AttestationRef::Pq(a) = attestation else {
+            let AttestationRef::Izar(a) = attestation else {
                 bail!("pq block at slot {block_slot} carries a pre-pq attestation");
             };
             signatures += a.signature.len() as u64;

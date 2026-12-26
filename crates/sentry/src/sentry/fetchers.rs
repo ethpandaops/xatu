@@ -10,6 +10,7 @@ use std::{
 use anyhow::Result;
 use tokio::sync::mpsc;
 use types::{ForkName, Hash256};
+use xatu_ethereum::beacon::fork_name;
 use xatu_proto::{
     pbjson_types::UInt64Value,
     xatu::{
@@ -101,7 +102,7 @@ impl Sentry {
         let extra = AdditionalEthV2BeaconBlockV2Data {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
-            version: data.version.to_string(),
+            version: fork_name(&data.version.to_string()).to_string(),
             block_root: root(&block_root),
             finalized_when_requested: false,
             total_bytes: Some(UInt64Value {

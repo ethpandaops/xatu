@@ -7,7 +7,7 @@ use types::{
     AttestationRef, AttesterSlashingRef, BuilderDepositRequest, BuilderExitRequest, ChainSpec, Deposit,
     EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef,
     PayloadAttestation, ProposerSlashing, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
+    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeIzar,
     SignedVoluntaryExit, Slot, SyncAggregate,
 };
 use xatu_proto::xatu::eth::{v1 as ev1, v2 as ev2};
@@ -109,7 +109,7 @@ impl<E: EthSpec> SignedBlock<E> {
     /// The proposer's signature as its SSZ bytes: a BLS signature, or an XMSS signature for PQ blocks.
     pub fn signature_bytes(&self) -> Vec<u8> {
         match self {
-            Self::Lighthouse(SignedBeaconBlock::Pq(b)) => b.signature.as_bytes().to_vec(),
+            Self::Lighthouse(SignedBeaconBlock::Izar(b)) => b.signature.as_bytes().to_vec(),
             Self::Lighthouse(b) => b
                 .signature()
                 .map_or_else(|_| Vec::new(), |s| s.serialize().to_vec()),
@@ -193,7 +193,7 @@ impl<E: EthSpec> SignedBlock<E> {
     /// The block's BLS to execution changes, from Capella. PQ blocks have none (EIP-8530).
     pub fn bls_to_execution_changes(&self) -> Option<&[SignedBlsToExecutionChange]> {
         match self {
-            Self::Lighthouse(SignedBeaconBlock::Pq(_)) => Some(&[]),
+            Self::Lighthouse(SignedBeaconBlock::Izar(_)) => Some(&[]),
             Self::Lighthouse(b) => b
                 .message()
                 .body()
@@ -218,7 +218,7 @@ impl<E: EthSpec> SignedBlock<E> {
     /// The execution payload bid of a Gloas, PQ or Heze block.
     pub fn execution_payload_bid(&self) -> Option<&ExecutionPayloadBid<E>> {
         match self {
-            Self::Lighthouse(SignedBeaconBlock::Pq(b)) => {
+            Self::Lighthouse(SignedBeaconBlock::Izar(b)) => {
                 Some(&b.message.body.signed_execution_payload_bid.message)
             }
             other => other.signed_execution_payload_bid().map(|b| &b.message),
@@ -241,7 +241,7 @@ impl<E: EthSpec> SignedBlock<E> {
 )]
 pub enum SignedEnvelope<E: EthSpec> {
     Gloas(SignedExecutionPayloadEnvelopeGloas<E>),
-    Pq(SignedExecutionPayloadEnvelopePq<E>),
+    Pq(SignedExecutionPayloadEnvelopeIzar<E>),
     Heze(heze::SignedExecutionPayloadEnvelope<E>),
 }
 
@@ -249,7 +249,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
     /// SSZ decode as the given fork, which is Gloas or later.
     pub fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, DecodeError> {
         match fork {
-            ForkName::Pq => SignedExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Izar => SignedExecutionPayloadEnvelopeIzar::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::Heze => heze::SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Heze),
             _ => SignedExecutionPayloadEnvelopeGloas::from_ssz_bytes(bytes).map(Self::Gloas),
         }
@@ -310,7 +310,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
 mod tests {
     use ssz::{Decode, Encode};
     use tree_hash::TreeHash;
-    use types::{MainnetEthSpec, SignedBeaconBlockPq, SignedExecutionPayloadEnvelopePq};
+    use types::{MainnetEthSpec, SignedBeaconBlockIzar, SignedExecutionPayloadEnvelopeIzar};
 
     fn fixture(name: &str) -> (Vec<u8>, serde_json::Value, serde_json::Value) {
         let read = |extension: &str| {
@@ -333,10 +333,10 @@ mod tests {
     #[test]
     fn izar_blocks_decode_reencode_and_hash_like_the_spec() {
         let (bytes, json, roots) = fixture("signed_beacon_block");
-        let block = SignedBeaconBlockPq::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
+        let block = SignedBeaconBlockIzar::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
         assert_eq!(block.as_ssz_bytes(), bytes);
         assert_eq!(
-            serde_json::from_value::<SignedBeaconBlockPq<MainnetEthSpec>>(json).unwrap(),
+            serde_json::from_value::<SignedBeaconBlockIzar<MainnetEthSpec>>(json).unwrap(),
             block
         );
         let body = &block.message.body;
@@ -351,10 +351,10 @@ mod tests {
     #[test]
     fn izar_envelopes_decode_reencode_and_hash_like_the_spec() {
         let (bytes, json, roots) = fixture("signed_execution_payload_envelope");
-        let envelope = SignedExecutionPayloadEnvelopePq::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
+        let envelope = SignedExecutionPayloadEnvelopeIzar::<MainnetEthSpec>::from_ssz_bytes(&bytes).unwrap();
         assert_eq!(envelope.as_ssz_bytes(), bytes);
         assert_eq!(
-            serde_json::from_value::<SignedExecutionPayloadEnvelopePq<MainnetEthSpec>>(json).unwrap(),
+            serde_json::from_value::<SignedExecutionPayloadEnvelopeIzar<MainnetEthSpec>>(json).unwrap(),
             envelope
         );
         assert_eq!(root_hex(&envelope.message), roots["message"]);

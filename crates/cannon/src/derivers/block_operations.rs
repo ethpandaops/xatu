@@ -144,7 +144,7 @@ fn proposer_slashings(b: &SignedBlock<E>) -> Vec<v1::ProposerSlashingV2> {
             signature,
         })
     };
-    if let SignedBlock::Lighthouse(SignedBeaconBlock::Pq(b)) = b {
+    if let SignedBlock::Lighthouse(SignedBeaconBlock::Izar(b)) = b {
         return b
             .message
             .body

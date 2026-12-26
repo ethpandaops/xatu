@@ -1037,7 +1037,7 @@ fn validator_pq_keys_write_one_row_per_listed_validator() {
         }},
         "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY": {"validators": [
             {"index": "0", "xmss_pubkey": format!("0x{}", "aa".repeat(40)), "vrf_root": format!("0x{}", "bb".repeat(40))},
-            {"index": "7", "xmss_pubkey": format!("0x{}", "cc".repeat(40)), "vrf_root": format!("0x{}", "dd".repeat(40))}
+            {"index": "7", "xmss_pubkey": format!("0x{}", "cc".repeat(40)), "vrf_root": format!("0x{}", "dd".repeat(40)), "execution_address": format!("0x{}", "11".repeat(20)), "max_effective_balance": "8192000000000"}
         ]}
     }));
     let rows = flatten("canonical_beacon_validators_pq_keys", &keys).unwrap();
@@ -1049,6 +1049,8 @@ fn validator_pq_keys_write_one_row_per_listed_validator() {
             "index": 7,
             "xmss_pubkey": format!("0x{}", "cc".repeat(40)),
             "vrf_root": format!("0x{}", "dd".repeat(40)),
+            "execution_address": format!("0x{}", "11".repeat(20)),
+            "max_effective_balance": 8_192_000_000_000_u64,
         }),
     );
 }

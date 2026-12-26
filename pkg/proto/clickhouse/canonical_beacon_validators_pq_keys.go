@@ -242,6 +242,74 @@ func BuildListCanonicalBeaconValidatorsPqKeysQuery(req *ListCanonicalBeaconValid
 		}
 	}
 
+	// Add filter for column: execution_address
+	if req.ExecutionAddress != nil {
+		switch filter := req.ExecutionAddress.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("execution_address", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("execution_address", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("execution_address", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("execution_address", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("execution_address", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("execution_address", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("execution_address", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("execution_address", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("execution_address", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("execution_address")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("execution_address")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: max_effective_balance
+	if req.MaxEffectiveBalance != nil {
+		switch filter := req.MaxEffectiveBalance.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("max_effective_balance", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("max_effective_balance", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("max_effective_balance", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("max_effective_balance", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("max_effective_balance", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("max_effective_balance", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("max_effective_balance", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("max_effective_balance", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("max_effective_balance", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_effective_balance")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_effective_balance")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -267,7 +335,7 @@ func BuildListCanonicalBeaconValidatorsPqKeysQuery(req *ListCanonicalBeaconValid
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "epoch", "epoch_start_date_time", "index", "xmss_pubkey", "vrf_root", "meta_network_name"}
+		validFields := []string{"updated_date_time", "epoch", "epoch_start_date_time", "index", "xmss_pubkey", "vrf_root", "meta_network_name", "execution_address", "max_effective_balance"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -279,7 +347,7 @@ func BuildListCanonicalBeaconValidatorsPqKeysQuery(req *ListCanonicalBeaconValid
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "index", "xmss_pubkey", "vrf_root", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "index", "xmss_pubkey", "vrf_root", "meta_network_name", "execution_address", "max_effective_balance"}
 
 	return BuildParameterizedQuery("canonical_beacon_validators_pq_keys", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -299,7 +367,7 @@ func BuildGetCanonicalBeaconValidatorsPqKeysQuery(req *GetCanonicalBeaconValidat
 	orderByClause := " ORDER BY meta_network_name, index, xmss_pubkey, vrf_root"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "index", "xmss_pubkey", "vrf_root", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "index", "xmss_pubkey", "vrf_root", "meta_network_name", "execution_address", "max_effective_balance"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_validators_pq_keys", columns, qb, orderByClause, 1, 0, options...)

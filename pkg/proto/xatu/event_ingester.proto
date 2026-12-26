@@ -484,6 +484,12 @@ message ValidatorPqKey {
   string xmss_pubkey = 2 [ json_name = "xmss_pubkey" ];
   // VrfRoot is the 40-byte root of the validator's VRF tree.
   string vrf_root = 3 [ json_name = "vrf_root" ];
+  // ExecutionAddress is the address the validator withdraws to.
+  string execution_address = 4 [ json_name = "execution_address" ];
+  // MaxEffectiveBalance is the highest effective balance the validator can
+  // have, in gwei.
+  google.protobuf.UInt64Value max_effective_balance = 5
+      [ json_name = "max_effective_balance" ];
 }
 
 message BlockIdentifier {

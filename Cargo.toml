@@ -105,7 +105,7 @@ deadpool-postgres = "0.14.1"
 enr = { version = "0.14.0", default-features = false, features = ["k256"] }
 hex = "0.4.3"
 foldhash = "0.2.0"
-maxminddb = "0.27.0"
+maxminddb = "0.31.0"
 memchr = "2.8"
 prost-reflect = { version = "0.16.2", features = ["serde"] }
 rand = "0.9.2"

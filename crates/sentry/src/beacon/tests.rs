@@ -9,7 +9,12 @@ use super::*;
 
 const SLOTS_PER_EPOCH: u64 = 16;
 const SLOT_MS: u64 = 250;
+const COMMITTEES_PER_SLOT: u64 = 2;
 pub(crate) const GLOAS_SLOT: u64 = 1_000_000 * SLOTS_PER_EPOCH;
+
+pub(crate) fn validator(slot: u64, committee: u64, position: u64) -> u64 {
+    slot * 100 + committee * 10 + position
+}
 
 pub(crate) fn clock_after_genesis(since_genesis: Duration) -> (Clock, u64) {
     let now = std::time::SystemTime::now()
@@ -28,7 +33,12 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
     let committees = |Query(q): Query<HashMap<String, String>>| async move {
         let epoch: u64 = q["epoch"].parse().unwrap();
         let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-            .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
+            .flat_map(|slot| {
+                (0..COMMITTEES_PER_SLOT).map(move |index| {
+                    let validators = [0, 1].map(|position| validator(slot, index, position).to_string());
+                    json!({"index": index.to_string(), "slot": slot.to_string(), "validators": validators})
+                })
+            })
             .collect();
         Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
     };
@@ -153,7 +163,10 @@ async fn next_epoch_committees_are_announced_once_after_startup() {
     let mut announced = Vec::new();
     while let Ok(update) = duties.try_recv() {
         if let DutyUpdate::Committees(epoch, committees) = update {
-            assert_eq!(committees.list.len() as u64, SLOTS_PER_EPOCH);
+            assert_eq!(
+                committees.list.len() as u64,
+                SLOTS_PER_EPOCH * COMMITTEES_PER_SLOT
+            );
             announced.push(epoch);
         }
     }

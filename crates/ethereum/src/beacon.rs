@@ -49,10 +49,10 @@ pub fn endpoint(client: &BeaconNodeHttpClient, path: &[&str]) -> Option<reqwest:
     Some(url)
 }
 
-// Lodestar calls the PQ fork `izar`, in fork names and in spec keys.
+// Xatu's events and tables call the Izar fork `pq`.
 const FORK_ALIASES: [(&str, &str); 1] = [("izar", "pq")];
 
-/// The name Lighthouse's `ForkName` gives the fork a beacon node calls `name`.
+/// The name Xatu's events and tables give the fork that a beacon node or Lighthouse's `ForkName` calls `name`.
 pub fn fork_name(name: &str) -> &str {
     FORK_ALIASES
         .iter()
@@ -73,11 +73,13 @@ pub fn consensus_version(response: &reqwest::Response) -> String {
     .to_string()
 }
 
-/// A versioned beacon API response body with its `version` field named by [`fork_name`].
+/// A versioned beacon API response body with its `version` field as Lighthouse's `ForkName` parses it.
 pub fn versioned_body(body: &[u8]) -> serde_json::Result<Value> {
     let mut value: Value = serde_json::from_slice(body)?;
-    if let Some(Value::String(version)) = value.get_mut("version") {
-        *version = fork_name(version).to_string();
+    if let Some(Value::String(version)) = value.get_mut("version")
+        && let Some((lighthouse, _)) = FORK_ALIASES.iter().find(|(_, fork)| fork == version)
+    {
+        *version = (*lighthouse).to_string();
     }
     Ok(value)
 }
@@ -192,15 +194,18 @@ mod tests {
     }
 
     #[test]
-    fn lodestar_fork_names_name_lighthouse_forks() {
+    fn izar_is_pq_in_xatu_and_izar_in_lighthouse() {
         assert_eq!(fork_name("izar"), "pq");
         assert_eq!(fork_name("IZAR"), "pq");
         assert_eq!(fork_name("pq"), "pq");
         assert_eq!(fork_name("heze"), "heze");
         assert_eq!(fork_name(""), "");
 
-        let body = versioned_body(br#"{"version":"izar","data":{}}"#).unwrap();
-        assert_eq!(body["version"], "pq");
+        for version in ["izar", "pq"] {
+            let body =
+                versioned_body(format!(r#"{{"version":"{version}","data":{{}}}}"#).as_bytes()).unwrap();
+            assert_eq!(body["version"], "izar");
+        }
 
         let mut lodestar = spec(&[("IZAR_FORK_EPOCH", "0"), ("IZAR_FORK_VERSION", "0x90000000")]);
         add_fork_aliases(&mut lodestar);

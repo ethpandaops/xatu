@@ -9,6 +9,7 @@ use bls::SignatureBytes;
 use eth2::types::{FullBlockContents, ProduceBlockV3Response, SkipRandaoVerification};
 use futures::future::join_all;
 use types::{Graffiti, Slot};
+use xatu_ethereum::beacon::fork_name;
 use xatu_proto::{
     Timestamp,
     pbjson_types::UInt64Value,
@@ -233,7 +234,7 @@ impl Sentry {
         let duration = started.elapsed();
         let tx_bytes = data.transactions.concat();
         let extra = AdditionalEthV3ValidatorBlockData {
-            version: data.version.to_string(),
+            version: fork_name(&data.version.to_string()).to_string(),
             requested_at: Some(Timestamp::from(request_at)),
             request_duration_ms: u64v(duration.as_millis() as u64),
             slot: Some(w.slot_v2(data.slot, true)),

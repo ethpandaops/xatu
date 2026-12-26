@@ -48,7 +48,7 @@ impl Deriver {
     pub(super) async fn sync_committee_rewards(&self, block: &Block) -> Result<Vec<DecoratedEvent>> {
         let ctx = &*self.ctx;
         let fork = block.block.fork_name_unchecked();
-        if !fork.altair_enabled() || fork.pq_enabled() {
+        if !fork.altair_enabled() || fork.izar_enabled() {
             return Ok(Vec::new());
         }
         let id = ctx.block_identifier(block);

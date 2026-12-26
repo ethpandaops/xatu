@@ -5,7 +5,7 @@ use eth2::{
     mixin::RequestAccept,
     types::{Accept, BlockId, GenericResponse},
 };
-use types::{ForkName, Hash256, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq};
+use types::{ForkName, Hash256, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeIzar};
 use xatu_ethereum::{
     beacon::{self as eth_beacon, error},
     beacon_block::{SignedBlock, SignedEnvelope},
@@ -56,7 +56,7 @@ impl BeaconNode {
         let version = eth_beacon::consensus_version(&response);
         let fork = match version.as_str() {
             "gloas" => ForkName::Gloas,
-            "pq" => ForkName::Pq,
+            "pq" => ForkName::Izar,
             "heze" => ForkName::Heze,
             _ => bail!("execution payload envelope not available for block version {version}"),
         };
@@ -69,8 +69,8 @@ impl BeaconNode {
             serde_json::from_slice::<GenericResponse<heze::SignedExecutionPayloadEnvelope<E>>>(&bytes)
                 .map(|r| SignedEnvelope::Heze(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
-        } else if fork == ForkName::Pq {
-            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopePq<E>>>(&bytes)
+        } else if fork == ForkName::Izar {
+            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopeIzar<E>>>(&bytes)
                 .map(|r| SignedEnvelope::Pq(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         } else {

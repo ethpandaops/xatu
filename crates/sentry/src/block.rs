@@ -47,7 +47,7 @@ fn block_data(block: BeaconBlockRef<'_, Spec>, event: ev2::EventBlockV2) -> Bloc
         BeaconBlockRef::Electra(m) => ssz(m, &m.body),
         BeaconBlockRef::Fulu(m) => ssz(m, &m.body),
         BeaconBlockRef::Gloas(m) => ssz(m, &m.body),
-        BeaconBlockRef::Pq(m) => ssz(m, &m.body),
+        BeaconBlockRef::Izar(m) => ssz(m, &m.body),
         BeaconBlockRef::Heze(m) => ssz(m, &m.body),
     };
     let transactions = block
@@ -157,7 +157,7 @@ pub(crate) async fn fetch(
 
 #[cfg(test)]
 mod tests {
-    use types::SignedBeaconBlockPq;
+    use types::SignedBeaconBlockIzar;
     use xatu_proto::xatu::eth::v2::{BlockVersion, event_block_v2::Message};
 
     use super::*;
@@ -192,9 +192,12 @@ mod tests {
         );
 
         let block = fetch(&client, Hash256::ZERO).await.unwrap().unwrap();
-        assert!(matches!(block, SignedBlock::Lighthouse(SignedBeaconBlock::Pq(_))));
+        assert!(matches!(
+            block,
+            SignedBlock::Lighthouse(SignedBeaconBlock::Izar(_))
+        ));
         let data = convert(&block).unwrap();
-        assert_eq!((data.version.to_string(), data.slot), ("pq".to_string(), 10617));
+        assert_eq!((data.version, data.slot), (ForkName::Izar, 10617));
         assert_eq!(data.event.version, BlockVersion::Pq as i32);
     }
 
@@ -202,11 +205,11 @@ mod tests {
     fn pq_blocks_convert_with_their_xmss_signatures() {
         let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
         let json: Value = serde_json::from_str(raw).unwrap();
-        let block = SignedBlock::Lighthouse(SignedBeaconBlock::Pq(
-            serde_json::from_str::<SignedBeaconBlockPq<Spec>>(raw).unwrap(),
+        let block = SignedBlock::Lighthouse(SignedBeaconBlock::Izar(
+            serde_json::from_str::<SignedBeaconBlockIzar<Spec>>(raw).unwrap(),
         ));
         let data = convert(&block).unwrap();
-        assert_eq!((data.version, data.slot), (ForkName::Pq, 10617));
+        assert_eq!((data.version, data.slot), (ForkName::Izar, 10617));
         assert_eq!(data.event.version, BlockVersion::Pq as i32);
         assert_eq!(data.event.signature, json["signature"].as_str().unwrap());
         let Some(Message::PqBlock(m)) = data.event.message else {

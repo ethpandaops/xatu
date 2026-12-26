@@ -1,4 +1,4 @@
-"""Generates Izar block and envelope fixtures from the consensus-specs pyspec at v1.7.3, mainnet preset.
+"""Generates Izar block, envelope and state fixtures from the consensus-specs pyspec at v1.7.3, mainnet preset.
 
 Every execution request list holds two requests and every operation list holds one or two operations. Run
 with `uv run python generate.py <out>` from a consensus-specs checkout after generating the specs.
@@ -90,3 +90,19 @@ write(
         "execution_requests": spec.hash_tree_root(envelope.message.execution_requests),
     },
 )
+
+rng = Random(173)
+state = spec.BeaconState()
+for name in ("slot", "latest_block_header", "finalized_checkpoint", "core_entry_balance"):
+    setattr(state, name, random_object(type(getattr(state, name))))
+fill(state.validators, spec.Validator, 4)
+fill(state.builders, spec.Builder, 2)
+fill(state.pending_deposits, spec.PendingDeposit, 2)
+for i in range(len(state.validators)):
+    state.balances.append(32_000_000_000 + i)
+for i in range(len(state.attesting_sets)):
+    state.attesting_sets[i] = spec.AttestingSet(
+        epoch=100 + i, core=[3, 1 + i % 2], orbit=[0], orbit_candidate_count=2 + i
+    )
+write("beacon_state", state, {"state": spec.hash_tree_root(state)})
+(OUT / "beacon_state.api.json").unlink()

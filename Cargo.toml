@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "crates/clickhouse/rowgen"]
-exclude = ["third_party/lighthouse"]
 
 [workspace.package]
 version = "0.1.0"
@@ -27,16 +26,16 @@ xatu-frametx = { path = "crates/frametx" }
 xatu-run = { path = "crates/run", default-features = false }
 xatu-testutil = { path = "crates/testutil" }
 
-eth2 = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
-types = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
-slot_clock = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
+eth2 = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720" }
+types = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720" }
+slot_clock = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720" }
 # Xatu re-encodes BLS keys and signatures but never verifies them. fake_crypto keeps them as their
 # compressed bytes, where the blst backend decompresses and curve-checks every point on decode. Every
 # crate that links Lighthouse's types depends on bls directly, so that a standalone build of one
 # crate gets the same backend as the xatu binary instead of whatever feature unification picks.
-bls = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7", features = ["fake_crypto"] }
-state_processing = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
-kzg = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
+bls = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720", features = ["fake_crypto"] }
+state_processing = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720" }
+kzg = { git = "https://github.com/sigp/lighthouse", rev = "fbd087d2ebafcb5944a1e1a80e868efd13f21720" }
 discv5 = "0.12"
 ethereum_ssz = "0.10"
 tree_hash = "0.12"
@@ -206,27 +205,3 @@ debug = 0
 
 [profile.dev.package."*"]
 opt-level = 1
-
-# consensus-specs v1.7.3 changed the Izar execution requests after the Lighthouse revision above. hack/lighthouse.sh
-# checks that revision out here and applies third_party/lighthouse-izar-v1.7.3.patch.
-[patch."https://github.com/sigp/lighthouse"]
-bls = { path = "third_party/lighthouse/crypto/bls" }
-builder_types = { path = "third_party/lighthouse/common/builder_types" }
-eth2 = { path = "third_party/lighthouse/common/eth2" }
-eth2_interop_keypairs = { path = "third_party/lighthouse/common/eth2_interop_keypairs" }
-fixed_bytes = { path = "third_party/lighthouse/consensus/fixed_bytes" }
-fork_choice = { path = "third_party/lighthouse/consensus/fork_choice" }
-int_to_bytes = { path = "third_party/lighthouse/consensus/int_to_bytes" }
-kzg = { path = "third_party/lighthouse/crypto/kzg" }
-lighthouse_version = { path = "third_party/lighthouse/common/lighthouse_version" }
-logging = { path = "third_party/lighthouse/common/logging" }
-merkle_proof = { path = "third_party/lighthouse/consensus/merkle_proof" }
-metrics = { path = "third_party/lighthouse/common/metrics" }
-pretty_reqwest_error = { path = "third_party/lighthouse/common/pretty_reqwest_error" }
-proto_array = { path = "third_party/lighthouse/consensus/proto_array" }
-slot_clock = { path = "third_party/lighthouse/common/slot_clock" }
-state_processing = { path = "third_party/lighthouse/consensus/state_processing" }
-swap_or_not_shuffle = { path = "third_party/lighthouse/consensus/swap_or_not_shuffle" }
-types = { path = "third_party/lighthouse/consensus/types" }
-workspace_members = { path = "third_party/lighthouse/common/workspace_members" }
-xmss = { path = "third_party/lighthouse/crypto/xmss" }

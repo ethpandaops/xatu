@@ -36,7 +36,7 @@ pub(crate) fn gloas_withdrawals(ws: &[Withdrawal]) -> Vec<v1::WithdrawalV2> {
 
 #[cfg(test)]
 mod tests {
-    use types::{SignedBeaconBlock, SignedBeaconBlockPq};
+    use types::{SignedBeaconBlock, SignedBeaconBlockIzar};
     use xatu_ethereum::beacon_block::SignedBlock;
     use xatu_proto::xatu::eth::v2::{self, event_block_v2::Message};
 
@@ -47,8 +47,8 @@ mod tests {
     fn pq_block_converts_like_the_beacon_api_reports_it() {
         let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
         let json: serde_json::Value = serde_json::from_str(raw).unwrap();
-        let block = SignedBlock::Lighthouse(SignedBeaconBlock::Pq(
-            serde_json::from_str::<SignedBeaconBlockPq<E>>(raw).unwrap(),
+        let block = SignedBlock::Lighthouse(SignedBeaconBlock::Izar(
+            serde_json::from_str::<SignedBeaconBlockIzar<E>>(raw).unwrap(),
         ));
         let event = event_block_v2(&block).unwrap();
         assert_eq!(event.version, v2::BlockVersion::Pq as i32);

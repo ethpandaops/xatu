@@ -1,7 +1,7 @@
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::SignedBeaconBlock;
-use xatu_ethereum::beacon_block::SignedBlock;
+use xatu_ethereum::{beacon::fork_name, beacon_block::SignedBlock};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -37,7 +37,7 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
     let mut extra = cm::AdditionalEthV2BeaconBlockV2Data {
         slot: ctx.slot_v2(slot),
         epoch: ctx.epoch_v2(slot / spe),
-        version: b.fork_name_unchecked().to_string(),
+        version: fork_name(&b.fork_name_unchecked().to_string()).to_string(),
         block_root: root(&block.root),
         total_bytes: u64v(message.len() as u64),
         total_bytes_compressed: u64v(snappy_len(&message)?),
@@ -62,7 +62,7 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         ),
         None => None,
     };
-    if let SignedBlock::Lighthouse(SignedBeaconBlock::Pq(pq)) = b
+    if let SignedBlock::Lighthouse(SignedBeaconBlock::Izar(pq)) = b
         && slot != GENESIS_SLOT
     {
         let body = &pq.message.body;
@@ -125,7 +125,7 @@ fn message_ssz(b: &SignedBlock<E>) -> Result<Vec<u8>> {
         SignedBeaconBlock::Electra(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Fulu(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Gloas(b) => b.message.as_ssz_bytes(),
-        SignedBeaconBlock::Pq(b) => b.message.as_ssz_bytes(),
+        SignedBeaconBlock::Izar(b) => b.message.as_ssz_bytes(),
         other @ SignedBeaconBlock::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }

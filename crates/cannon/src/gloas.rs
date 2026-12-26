@@ -67,7 +67,7 @@ impl GloasEpochState {
     pub(crate) fn new(state: &BeaconState<E>) -> Result<Self> {
         match state {
             BeaconState::Gloas(s) => Ok(epoch_state!(s)),
-            BeaconState::Pq(s) => Ok(GloasEpochState {
+            BeaconState::Izar(s) => Ok(GloasEpochState {
                 pq: PqEpochState::new(state),
                 ..epoch_state!(s)
             }),
@@ -368,7 +368,7 @@ pub(crate) fn bid_hashes(
 
 pub(crate) fn execution_payload_bid(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
     let bid = match &block.block {
-        SignedBlock::Lighthouse(SignedBeaconBlock::Pq(b)) => {
+        SignedBlock::Lighthouse(SignedBeaconBlock::Izar(b)) => {
             signed_bid_pq(&b.message.body.signed_execution_payload_bid)
         }
         other => match other.signed_execution_payload_bid() {

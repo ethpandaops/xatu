@@ -51,7 +51,7 @@ pub(crate) struct ValidatorKey {
 
 impl PqEpochState {
     pub(crate) fn new(state: &BeaconState<E>) -> Option<Self> {
-        let BeaconState::Pq(s) = state else {
+        let BeaconState::Izar(s) = state else {
             return None;
         };
         Some(Self {
@@ -75,26 +75,8 @@ impl PqEpochState {
                     vrf_root: hex0x(v.vrf_root.as_slice()),
                 })
                 .collect(),
-            validator_preregistrations: s
-                .validator_preregistrations
-                .iter()
-                .map(|p| Preregistration {
-                    pubkey: hex0x(p.pubkey.as_bytes()),
-                    withdrawal_credentials: root(&p.withdrawal_credentials),
-                    vrf_root: hex0x(p.vrf_root.as_slice()),
-                    expiry_epoch: p.expiry_epoch.as_u64(),
-                })
-                .collect(),
-            builder_preregistrations: s
-                .builder_preregistrations
-                .iter()
-                .map(|p| Preregistration {
-                    pubkey: hex0x(p.pubkey.as_bytes()),
-                    withdrawal_credentials: root(&p.withdrawal_credentials),
-                    vrf_root: String::new(),
-                    expiry_epoch: p.expiry_epoch.as_u64(),
-                })
-                .collect(),
+            validator_preregistrations: Vec::new(),
+            builder_preregistrations: Vec::new(),
         })
     }
 
@@ -457,9 +439,52 @@ pub(crate) fn preregistrations(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<
 
 #[cfg(test)]
 mod tests {
+    use ssz::Encode;
+    use types::{ChainSpec, ForkName};
+
     use super::*;
+    use crate::gloas::GloasEpochState;
 
     const GWEI: u64 = 1_000_000_000;
+
+    #[test]
+    fn izar_states_decode_reencode_and_hash_like_the_spec() {
+        let bytes = snap::raw::Decoder::new()
+            .decompress_vec(include_bytes!(
+                "../../ethereum/tests/fixtures/izar/beacon_state.ssz_snappy"
+            ))
+            .unwrap();
+        let roots: serde_json::Value = serde_json::from_str(include_str!(
+            "../../ethereum/tests/fixtures/izar/beacon_state.roots.json"
+        ))
+        .unwrap();
+        let spec = ForkName::Izar.make_genesis_spec(ChainSpec::mainnet());
+
+        let mut state = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
+
+        assert_eq!(state.as_ssz_bytes(), bytes);
+        assert_eq!(root(&state.canonical_root().unwrap()), roots["state"]);
+
+        let pq = GloasEpochState::new(&state).unwrap().pq.unwrap();
+        let set = pq.attesting_set(101).unwrap();
+        assert_eq!(
+            (&set.core[..], &set.orbit[..], set.orbit_candidate_count),
+            (&[3, 2][..], &[0][..], 3)
+        );
+        assert_eq!(pq.core_entry_balance, 1_260_698_020_076_452_858);
+        assert_eq!(pq.effective_balances[1], 3_114_819_031_907_431_849);
+        assert_eq!(
+            pq.validator_keys[1],
+            ValidatorKey {
+                xmss_pubkey:
+                    "0xe9f7ba2de1b2ddda5b44274310d152b717d33f221f1e48ff3d5ed55cf363041e8d64b5cd2a8f95a0"
+                        .to_string(),
+                vrf_root:
+                    "0xaf1b1df5f6e1c2035e3c3e592a55fc80653e71655aed29ed4fe58d4666086166757f311111507693"
+                        .to_string(),
+            }
+        );
+    }
 
     fn set(epoch: u64, core: &[u64], orbit: &[u64]) -> AttestingSet {
         AttestingSet {

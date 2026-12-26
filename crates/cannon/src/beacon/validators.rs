@@ -27,7 +27,9 @@ pub(crate) struct ValidatorData {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Validator {
     pub(crate) pubkey: String,
-    pub(crate) withdrawal_credentials: Hash256,
+    /// `None` from PQ on, whose validators have an execution address instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) withdrawal_credentials: Option<Hash256>,
     #[serde(with = "serde_utils::quoted_u64")]
     pub(crate) effective_balance: u64,
     pub(crate) slashed: bool,

@@ -1,7 +1,10 @@
+use base64::Engine as _;
 use serde_json::{Value, json};
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::{all, snapshot::Row};
+use crate::route::convert::decode_hex;
+use crate::route::generated::libp2p_gossipsub_message_payload::Batch;
+use crate::route::{ColumnarBatch as _, FlattenError, all, snapshot::Row};
 
 fn event(value: Value) -> DecoratedEvent {
     serde_json::from_value(value).expect("valid DecoratedEvent JSON")
@@ -222,4 +225,105 @@ fn gossip_aggregates_carry_their_original_index_and_message_sizes() {
         &row("libp2p_gossipsub_aggregate_and_proof", &aggregate(additional)),
         &json!({"message_size_compressed": null, "message_size_source": null}),
     );
+}
+
+const VOTE_ID: &str = "54f2f3d9668be691b79eae8be89c67e47fd8b331";
+const VOTE_SIGNATURE: &str = "0xb064b96882217837b53cea2ff79433bc0a5375a237a52260227602ecc51d9060773da1fa3edccf32fe4d4d0b31670b000c303cae5b9035455c8c603b850a75383bb67edb367916f1b5c0ed0b47f18a083f003eff765dc56ab42954a7a461eba4";
+const VOTE_ON_THE_WIRE: &str = "f001043300090108585b18050908885e4705080001050690000056e83303fdd8599dbb6fe22df733a764e1fcf3900bf462153b0a9db348bf269cf33a02052a801222cca4386a001e40c6f22590511bdbfe0a11028ff2113daaf576bb6f33267bf40d287e5000f05fb064b96882217837b53cea2ff79433bc0a5375a237a52260227602ecc51d9060773da1fa3edccf32fe4d4d0b31670b000c303cae5b9035455c8c603b850a75383bb67edb367916f1b5c0ed0b47f18a083f003eff765dc56ab42954a7a461eba4";
+
+fn gossip_event(name: &str, client: &str, mut additional: Value, payload: &Value) -> DecoratedEvent {
+    let received = json!({
+        "wallclock_epoch": {"number": "146164", "start_date_time": "2026-12-27T02:59:36Z"},
+        "wallclock_slot": {"number": "4677256", "start_date_time": "2026-12-27T03:01:12Z"},
+        "topic": "/eth2/5ad30129/beacon_attestation_51/ssz_snappy",
+        "message_id": VOTE_ID,
+        "message_size": 200
+    });
+    if let (Some(a), Some(received)) = (additional.as_object_mut(), received.as_object()) {
+        a.extend(received.clone());
+    }
+    let key = name.to_lowercase();
+    event(json!({
+        "event": {"name": name, "date_time": "2026-12-27T03:01:15Z"},
+        "meta": {"client": {
+            "name": client,
+            "ethereum": {"network": {"name": "hoodi"}},
+            key.clone(): additional
+        }},
+        key: payload
+    }))
+}
+
+fn vote(signature: &str) -> DecoratedEvent {
+    gossip_event(
+        "LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION",
+        "sidecar-1",
+        json!({"attesting_validator": {"committee_index": "51", "index": "1596248"}}),
+        &json!({
+            "aggregation_bits": "0x",
+            "signature": signature,
+            "data": {
+                "slot": "4677256",
+                "beacon_block_root": "0x56e83303fdd8599dbb6fe22df733a764e1fcf3900bf462153b0a9db348bf269c",
+                "source": {"epoch": "146163", "root": "0x1222cca4386a001e40c6f22590511bdbfe0a11028ff2113daaf576bb6f33267b"},
+                "target": {"epoch": "146164", "root": "0x56e83303fdd8599dbb6fe22df733a764e1fcf3900bf462153b0a9db348bf269c"}
+            }
+        }),
+    )
+}
+
+#[test]
+fn a_signed_vote_is_stored_as_the_message_it_was_gossiped_as() {
+    let wire = decode_hex(VOTE_ON_THE_WIRE).expect("hex");
+    let captured = gossip_event(
+        "LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD",
+        "tysm-1",
+        json!({}),
+        &json!({"data": base64::engine::general_purpose::STANDARD.encode(&wire)}),
+    );
+    let mut batch = Batch::default();
+    batch.flatten_to(&captured).expect("captured message");
+    batch.flatten_to(&vote(VOTE_SIGNATURE)).expect("signed vote");
+
+    let decompress = |i| {
+        snap::raw::Decoder::new()
+            .decompress_vec(batch.message_data.get(i))
+            .expect("snappy")
+    };
+    assert_eq!(batch.message_data.get(0), wire);
+    assert_eq!(decompress(1), decompress(0));
+
+    let rows = batch.snapshot();
+    for column in [
+        "meta_network_name",
+        "wallclock_slot_start_date_time",
+        "topic_fork_digest_value",
+        "topic_name",
+        "message_id",
+    ] {
+        assert_eq!(rows[1][column], rows[0][column], "sorting key column {column}");
+    }
+    assert!(
+        rows[1]["updated_date_time"].as_i64() < rows[0]["updated_date_time"].as_i64(),
+        "a captured message replaces a rebuilt one"
+    );
+    assert_eq!(rows[1]["message_size"], json!(batch.message_data.get(1).len()));
+}
+
+#[test]
+fn only_a_vote_that_matches_its_message_id_is_stored() {
+    let route = all()
+        .into_iter()
+        .find(|r| r.table_name() == "libp2p_gossipsub_message_payload")
+        .expect("route for table");
+    assert!(!route.should_process(&vote("")), "a vote without its signature");
+
+    let altered = VOTE_SIGNATURE.replace("0xb0", "0xb1");
+    let mut batch = route.new_batch();
+    let outcome = batch.flatten_to(&vote(&altered));
+    assert!(
+        outcome.as_ref().is_err_and(FlattenError::is_invalid),
+        "{outcome:?}"
+    );
+    assert_eq!(batch.rows(), 0);
 }

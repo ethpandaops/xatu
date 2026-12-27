@@ -9,6 +9,7 @@ pub fn all() -> Vec<Box<dyn Route>> {
         beacon::beacon_api_eth_v3_validator_block::route(),
         canonical::canonical_beacon_block::route(),
         execution::mempool_transaction::route(),
+        libp2p::libp2p_gossipsub_message_payload::route(),
         libp2p::libp2p_peer::route(),
     ]);
     routes.sort_by_key(|r| r.table_name());

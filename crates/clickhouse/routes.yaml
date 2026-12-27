@@ -1135,16 +1135,8 @@ tables:
       block_root: payload.beacon_block_root
       peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
   libp2p_gossipsub_message_payload:
-    events: [LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD]
-    additional_first: true
-    let:
-      - topic: 'topic(str(additional.topic))'
-    require:
-      - additional.message_id
-      - additional.wallclock_epoch
-      - additional.wallclock_slot
-    columns:
-      message_data: payload.data
+    custom: true
+    events: [LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD, LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION]
   libp2p_gossipsub_partial_data_column:
     events: [LIBP2P_TRACE_GOSSIPSUB_PARTIAL_DATA_COLUMN]
     additional_first: true

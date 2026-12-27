@@ -300,7 +300,6 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_gossipsub_data_column_sidecar::route(),
         libp2p_gossipsub_execution_payload_bid::route(),
         libp2p_gossipsub_execution_payload_envelope::route(),
-        libp2p_gossipsub_message_payload::route(),
         libp2p_gossipsub_partial_data_column::route(),
         libp2p_gossipsub_partial_data_column_outcome::route(),
         libp2p_gossipsub_payload_attestation_message::route(),

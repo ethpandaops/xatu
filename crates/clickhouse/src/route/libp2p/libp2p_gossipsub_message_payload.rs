@@ -68,14 +68,8 @@ impl Flatten for Batch {
                 let data = snap::raw::Encoder::new()
                     .compress_vec(&ssz)
                     .map_err(|e| FlattenError::Other(format!("compressing vote: {e}")))?;
-                let (_, older_than_any_captured_row) = slot_v2(Some(received.wallclock_slot));
-                self.push_message(
-                    event,
-                    &received,
-                    data.len() as u32,
-                    &data,
-                    older_than_any_captured_row,
-                );
+                let (_, slot_start) = slot_v2(Some(received.wallclock_slot));
+                self.push_message(event, &received, data.len() as u32, &data, slot_start - 1);
             }
             _ => return Err(invalid("nil libp2p_trace_gossipsub_message_payload payload")),
         }
@@ -138,7 +132,6 @@ fn rebuild_vote(
     validator: &AttestingValidatorV2,
     received: &Received<'_>,
 ) -> Option<Vec<u8>> {
-    let message_id = decode_hex(received.message_id)?;
     let data = vote.data.as_ref()?;
     let (source, target) = (data.source.as_ref()?, data.target.as_ref()?);
     let block_root = decode_hex(&data.beacon_block_root)?;
@@ -161,17 +154,17 @@ fn rebuild_vote(
             ]
             .concat()
         })
-        .find(|ssz| gossip_message_id(received.topic, ssz) == message_id)
+        .find(|ssz| gossip_message_id(received.topic, ssz) == received.message_id)
 }
 
 /// The Altair `message-id` of a message that decompressed:
 /// <https://github.com/ethereum/consensus-specs/blob/master/specs/altair/p2p-interface.md#topics-and-messages>
-fn gossip_message_id(topic: &str, data: &[u8]) -> Vec<u8> {
+fn gossip_message_id(topic: &str, data: &[u8]) -> String {
     let hash = Sha256::new()
         .chain_update(MESSAGE_DOMAIN_VALID_SNAPPY)
         .chain_update((topic.len() as u64).to_le_bytes())
         .chain_update(topic)
         .chain_update(data)
         .finalize();
-    hash[..MESSAGE_ID_LENGTH].to_vec()
+    hex::encode(&hash[..MESSAGE_ID_LENGTH])
 }

@@ -11876,6 +11876,7 @@ dependencies = [
  "clickhouse-c-rs",
  "clickhouse-types",
  "futures",
+ "hex",
  "hyper-rustls",
  "hyper-util",
  "pbjson-types",

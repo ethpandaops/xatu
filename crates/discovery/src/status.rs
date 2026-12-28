@@ -328,14 +328,17 @@ mod tests {
 
     #[tokio::test]
     async fn a_crawl_finishing_after_the_connection_timeout_is_still_recorded() {
-        let consensus = ConsensusConfig::default();
+        let consensus = ConsensusConfig {
+            connection_timeout: Duration::from_secs(10),
+            ..ConsensusConfig::default()
+        };
         let eth = EthereumConfig {
             beacon_node_address: beacon().await,
             ..EthereumConfig::default()
         };
         let cancel = CancellationToken::new();
         let crawler = Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap();
-        let reply_after = consensus.connection_timeout * 2 / 3;
+        let reply_after = consensus.connection_timeout * 4 / 3;
         let (peer, mut requests) = crate::consensus::tests::held_peer(&crawler).await;
         let ready = Arc::new(SetOnce::new());
         let _ = ready.set(crawler);
@@ -357,14 +360,12 @@ mod tests {
 
         let started = Instant::now();
         status.add_consensus_node_records(vec![peer]);
-        for _ in ["status", "metadata"] {
-            let release = timeout(consensus.connection_timeout, requests.recv())
-                .await
-                .unwrap()
-                .unwrap();
-            skip(reply_after).await;
-            release.send(()).unwrap();
-        }
+        let release = timeout(consensus.connection_timeout, requests.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        skip(reply_after).await;
+        release.send(()).unwrap();
         assert!(status.wait_idle(consensus.connection_timeout * 4).await);
 
         assert!(started.elapsed() > consensus.connection_timeout);

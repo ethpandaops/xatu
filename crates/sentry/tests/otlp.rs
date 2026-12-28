@@ -537,25 +537,72 @@ async fn output_admission_maps_to_partial_success_or_unavailable() {
             (got, _) => panic!("{admissions:?}: {got:?}"),
         }
     }
+}
 
-    h.outputs.lock().unwrap().admissions.clear();
+#[tokio::test]
+async fn telemetry_received_before_the_metadata_is_exported_once_it_is_available() {
+    let h = Harness::start().await;
+    let fixtures = fixtures();
+    let context = &fixtures
+        .iter()
+        .find(|(f, r, invalid)| f == "examples-05.json" && !invalid && r["event_name"] == "pq.context")
+        .unwrap()
+        .1;
+    let req = logs_request(context);
     h.outputs.lock().unwrap().meta_error = Some("genesis is not available".into());
-    let status = h.logs().await.export(two.clone()).await.unwrap_err();
-    assert_eq!(status.code(), tonic::Code::Unavailable);
-    assert_eq!(
-        status.message(),
-        "client metadata is not available yet: genesis is not available"
+
+    let rsp = h.logs().await.export(req.clone()).await.unwrap().into_inner();
+    assert_eq!(rsp.partial_success, None);
+    let (code, _) = h
+        .post("/v1/logs", "application/x-protobuf", None, req.encode_to_vec())
+        .await;
+    assert_eq!(code, 200);
+    assert_eq!(h.take_events(), []);
+
+    h.outputs.lock().unwrap().meta_error = None;
+    let mut events = Vec::new();
+    for _ in 0..100 {
+        events.extend(h.take_events());
+        if events.len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(events.len(), 2);
+    assert!(
+        events
+            .iter()
+            .all(|e| e.meta.as_ref().unwrap().client.as_ref().unwrap().name == "test-sentry")
     );
+}
+
+#[tokio::test]
+async fn telemetry_that_would_wait_beyond_the_limit_is_refused_as_unavailable() {
+    let h = Harness::start().await;
+    let fixtures = fixtures();
+    let context = &fixtures
+        .iter()
+        .find(|(f, r, invalid)| f == "examples-05.json" && !invalid && r["event_name"] == "pq.context")
+        .unwrap()
+        .1;
+    let mut large = logs_request(context);
+    large.resource_logs[0].schema_url = "x".repeat(15 << 20);
+    h.outputs.lock().unwrap().meta_error = Some("genesis is not available".into());
+
+    for _ in 0..2 {
+        h.logs().await.export(large.clone()).await.unwrap();
+    }
+    let message = "client metadata is not available yet: genesis is not available";
+    let status = h.logs().await.export(large.clone()).await.unwrap_err();
+    assert_eq!(status.code(), tonic::Code::Unavailable);
+    assert_eq!(status.message(), message);
     let (code, body) = h
-        .post("/v1/logs", "application/x-protobuf", None, two.encode_to_vec())
+        .post("/v1/logs", "application/x-protobuf", None, large.encode_to_vec())
         .await;
     assert_eq!(code, 503);
     let status = RpcStatus::decode(body.as_slice()).unwrap();
     assert_eq!(status.code, tonic::Code::Unavailable as i32);
-    assert_eq!(
-        status.message,
-        "client metadata is not available yet: genesis is not available"
-    );
+    assert_eq!(status.message, message);
     assert_eq!(h.take_events(), []);
 }
 

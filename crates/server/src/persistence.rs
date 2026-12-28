@@ -349,6 +349,8 @@ impl Client {
         self.query_strings(&sql, &[Box::new(limit)]).await
     }
 
+    /// A status for a record that is not in `node_record`, such as a client's own seed peer, is
+    /// skipped.
     pub async fn insert_node_record_execution(&self, s: &ExecutionStatus) -> Result<()> {
         let params: Vec<Param> = vec![
             Box::new(s.enr.clone()),
@@ -364,7 +366,8 @@ impl Client {
             Box::new(s.fork_id_next.clone()),
         ];
         self.exec(
-            "INSERT INTO node_record_execution (execution_id, enr, create_time, name, capabilities, protocol_version, network_id, total_difficulty, head, genesis, fork_id_hash, fork_id_next) VALUES (DEFAULT, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+            "INSERT INTO node_record_execution (enr, create_time, name, capabilities, protocol_version, network_id, total_difficulty, head, genesis, fork_id_hash, fork_id_next) \
+             SELECT nr.enr, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM node_record AS nr WHERE nr.enr = $1",
             &params,
         )
         .await

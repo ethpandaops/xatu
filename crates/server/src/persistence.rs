@@ -609,12 +609,26 @@ impl Client {
             .ok_or_else(|| anyhow!("db scan failed: value is NULL"))
     }
 
-    pub async fn get_cannon_location(&self, network_id: &str, typ: &str) -> Result<Option<String>> {
-        self.single_value(
-            "SELECT value FROM cannon_location WHERE network_id = $1 AND type = $2",
-            &[Box::new(network_id.to_string()), Box::new(typ.to_string())],
-        )
-        .await
+    /// The stored value and when it was last written.
+    pub async fn get_cannon_location(
+        &self,
+        network_id: &str,
+        typ: &str,
+    ) -> Result<Option<(String, SystemTime)>> {
+        let conn = self.pool.get().await?;
+        let row = conn
+            .query_opt(
+                "SELECT value, update_time FROM cannon_location WHERE network_id = $1 AND type = $2",
+                &[&network_id, &typ],
+            )
+            .await
+            .map_err(db_error)?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let value: Option<String> = row.try_get(0)?;
+        let value = value.ok_or_else(|| anyhow!("db scan failed: value is NULL"))?;
+        Ok(Some((value, row.try_get(1)?)))
     }
 
     pub async fn upsert_cannon_location(&self, network_id: &str, typ: &str, value: &str) -> Result<()> {

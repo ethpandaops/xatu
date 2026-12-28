@@ -3,12 +3,13 @@ use std::{
         Arc, LazyLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::BlockId;
 use prometheus::GaugeVec;
+use tokio::sync::OnceCell;
 use types::{ExecPayload, Hash256, SignedBeaconBlock, Slot};
 use xatu_common::metrics;
 use xatu_proto::xatu::{
@@ -206,7 +207,8 @@ impl Ceiling {
 
 pub(crate) struct BackfillingBlock {
     cannon_type: CannonType,
-    network_id: String,
+    chain_key: String,
+    adopted: OnceCell<()>,
     network_name: String,
     coordinator: Coordinator,
     beacon: Arc<BeaconNode>,
@@ -227,7 +229,8 @@ impl BackfillingBlock {
         Self {
             retried_backfill: AtomicBool::new(false),
             cannon_type,
-            network_id: beacon.network().id.to_string(),
+            chain_key: beacon.network().chain.key().to_string(),
+            adopted: OnceCell::new(),
             network_name: beacon.network_name().to_string(),
             coordinator,
             beacon,
@@ -255,6 +258,26 @@ impl BackfillingBlock {
         self.config.max_range_size.max(1)
     }
 
+    async fn adopt_shared_location(&self, ceiling: u64) -> Result<()> {
+        self.adopted
+            .get_or_try_init(|| {
+                self.coordinator.adopt_shared_location(
+                    self.cannon_type,
+                    &self.beacon.network().chain,
+                    |location, written| {
+                        let block = marker(location)?.finalized_block;
+                        // Block numbers only bound slots when both start at genesis, which they do
+                        // not on a chain whose execution layer is older than its beacon chain.
+                        let numbered_from_genesis = ceiling <= self.beacon.slot_at(SystemTime::now())?;
+                        Ok(!numbered_from_genesis || block <= self.beacon.slot_at(written)?)
+                    },
+                )
+            })
+            .await
+            .context("failed to carry over the location stored under the chain ID")?;
+        Ok(())
+    }
+
     pub(crate) async fn next(&self) -> Result<Position> {
         let typ = self.type_name();
         let network = self.network_name.as_str();
@@ -265,6 +288,7 @@ impl BackfillingBlock {
                 .ceiling_block
                 .with_label_values(&[network])
                 .set(ceiling as f64);
+            self.adopt_shared_location(ceiling).await?;
 
             let Some(cursor) = self.stored_cursor().await? else {
                 let floor = first_traceable_block(self.cannon_type);
@@ -446,7 +470,7 @@ impl BackfillingBlock {
     async fn set_backfill_complete(&self, cursor: Cursor, complete: bool) -> Result<()> {
         let location = new_location(
             self.cannon_type,
-            &self.network_id,
+            &self.chain_key,
             cursor.finalized,
             cursor.backfill_block(),
             complete,
@@ -477,7 +501,7 @@ impl BackfillingBlock {
         };
         let location = new_location(
             self.cannon_type,
-            &self.network_id,
+            &self.chain_key,
             cursor.finalized,
             cursor.backfill_block(),
             cursor.backfill_complete,
@@ -501,7 +525,7 @@ impl BackfillingBlock {
     async fn stored_cursor(&self) -> Result<Option<Cursor>> {
         let location = self
             .coordinator
-            .get_cannon_location(self.cannon_type, &self.network_id)
+            .get_cannon_location(self.cannon_type, &self.chain_key)
             .await
             .context("failed to get cannon location")?;
         location.as_ref().map_or(Ok(None), Cursor::read)
@@ -845,17 +869,25 @@ pub(crate) mod tests {
 
     #[derive(Clone)]
     pub(crate) struct Store {
-        location: Arc<Mutex<Option<CannonLocation>>>,
+        /// Every stored location and when it was written, the last written one at the end.
+        rows: Arc<Mutex<Vec<(CannonLocation, SystemTime)>>>,
         /// A coordinator that predates `backfill_complete`: it stores the marker and drops the
         /// flag, reporting success either way.
         drops_backfill_complete: bool,
+        /// A coordinator that predates `update_time`.
+        drops_update_time: bool,
     }
 
     impl Store {
         pub(crate) fn new(location: Option<CannonLocation>) -> Self {
+            Self::written_at(location, SystemTime::now())
+        }
+
+        pub(crate) fn written_at(location: Option<CannonLocation>, written: SystemTime) -> Self {
             Self {
-                location: Arc::new(Mutex::new(location)),
+                rows: Arc::new(Mutex::new(location.map(|l| (l, written)).into_iter().collect())),
                 drops_backfill_complete: false,
+                drops_update_time: false,
             }
         }
 
@@ -866,19 +898,37 @@ pub(crate) mod tests {
             }
         }
 
+        pub(crate) fn without_update_time(self) -> Self {
+            Self {
+                drops_update_time: true,
+                ..self
+            }
+        }
+
+        pub(crate) fn put(&self, location: CannonLocation, written: SystemTime) {
+            let mut rows = self.rows.lock().unwrap();
+            rows.retain(|(l, _)| (&l.network_id, l.r#type) != (&location.network_id, location.r#type));
+            rows.push((location, written));
+        }
+
+        pub(crate) fn get(&self, network_id: &str) -> Option<CannonLocation> {
+            let rows = self.rows.lock().unwrap();
+            rows.iter()
+                .find(|(l, _)| l.network_id == network_id)
+                .map(|(l, _)| l.clone())
+        }
+
         pub(crate) fn marker(&self) -> (u64, i64) {
-            let m = marker(self.location.lock().unwrap().as_ref().unwrap()).unwrap();
+            let m = marker(&self.location().unwrap()).unwrap();
             (m.finalized_block, m.backfill_block)
         }
 
         pub(crate) fn location(&self) -> Option<CannonLocation> {
-            self.location.lock().unwrap().clone()
+            self.rows.lock().unwrap().last().map(|(l, _)| l.clone())
         }
 
         pub(crate) fn backfill_complete(&self) -> bool {
-            marker(self.location.lock().unwrap().as_ref().unwrap())
-                .unwrap()
-                .backfill_complete
+            marker(&self.location().unwrap()).unwrap().backfill_complete
         }
     }
 
@@ -892,10 +942,19 @@ pub(crate) mod tests {
 
                 async fn get_cannon_location(
                     &self,
-                    _: Request<x::GetCannonLocationRequest>,
+                    request: Request<x::GetCannonLocationRequest>,
                 ) -> std::result::Result<Response<x::GetCannonLocationResponse>, Status> {
-                    let location = self.location.lock().unwrap().clone();
-                    Ok(Response::new(x::GetCannonLocationResponse { location }))
+                    let req = request.into_inner();
+                    let rows = self.rows.lock().unwrap();
+                    let row = rows
+                        .iter()
+                        .find(|(l, _)| (&l.network_id, l.r#type) == (&req.network_id, req.r#type));
+                    Ok(Response::new(x::GetCannonLocationResponse {
+                        location: row.map(|(l, _)| l.clone()),
+                        update_time: row
+                            .filter(|_| !self.drops_update_time)
+                            .map(|(_, written)| (*written).into()),
+                    }))
                 }
 
                 async fn upsert_cannon_location(
@@ -917,7 +976,9 @@ pub(crate) mod tests {
                     {
                         *stored = without;
                     }
-                    *self.location.lock().unwrap() = location;
+                    if let Some(location) = location {
+                        self.put(location, SystemTime::now());
+                    }
                     Ok(Response::new(x::UpsertCannonLocationResponse {}))
                 }
             }
@@ -987,6 +1048,19 @@ pub(crate) mod tests {
         finalized_epoch: Arc<AtomicU64>,
         finalized_execution_block: Arc<AtomicU64>,
     ) -> Arc<BeaconNode> {
+        beacon_since(0, Hash256::ZERO, finalized_epoch, finalized_execution_block).await
+    }
+
+    pub(crate) fn unix(t: SystemTime) -> u64 {
+        t.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs()
+    }
+
+    pub(crate) async fn beacon_since(
+        genesis_time: u64,
+        genesis_validators_root: Hash256,
+        finalized_epoch: Arc<AtomicU64>,
+        finalized_execution_block: Arc<AtomicU64>,
+    ) -> Arc<BeaconNode> {
         let finalized = Arc::clone(&finalized_execution_block);
         let app =
             Router::new()
@@ -1004,10 +1078,10 @@ pub(crate) mod tests {
                 )
                 .route(
                     "/eth/v1/beacon/genesis",
-                    get(|| async {
+                    get(move || async move {
                         Json(json!({ "data": {
-                            "genesis_time": "0",
-                            "genesis_validators_root": format!("{:?}", Hash256::ZERO),
+                            "genesis_time": genesis_time.to_string(),
+                            "genesis_validators_root": format!("{genesis_validators_root:?}"),
                             "genesis_fork_version": "0x00000000",
                         }}))
                     }),
@@ -1481,5 +1555,47 @@ pub(crate) mod tests {
     #[test]
     fn a_location_of_another_cannon_type_is_rejected() {
         assert!(new_location(CannonType::BeaconApiEthV2BeaconBlock, "1", 0, 0, false).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_block_position_is_carried_over_only_when_this_chain_could_have_reached_it() {
+        const HOUR: Duration = Duration::from_secs(3600);
+        let typ = CannonType::ExecutionCanonicalBlock;
+        let now = SystemTime::now();
+        // A chain two hours old has had 600 slots.
+        let genesis = now - 2 * HOUR;
+        for (case, stored, written, ceiling, from) in [
+            ("this chain's own", 100, now, 150, 101),
+            ("written before this genesis", 100, genesis - HOUR, 150, 150),
+            ("of an older chain that still runs", 5000, now, 150, 150),
+            (
+                "of a chain whose blocks predate its beacon chain",
+                1_000_100,
+                now,
+                1_000_150,
+                1_000_101,
+            ),
+        ] {
+            let store = Store::written_at(Some(new_location(typ, "7", stored, 0, false).unwrap()), written);
+            let beacon = beacon_since(
+                unix(genesis),
+                Hash256::repeat_byte(0x22),
+                Arc::new(AtomicU64::new(3)),
+                Arc::new(AtomicU64::new(ceiling)),
+            )
+            .await;
+            let iterator = BackfillingBlock::new(
+                typ,
+                coordinator(&store).await,
+                Arc::clone(&beacon),
+                Arc::new(Ceiling::new(beacon)),
+                BlockIteratorConfig {
+                    max_range_size: 1000,
+                    ..BlockIteratorConfig::default()
+                },
+            );
+
+            assert_eq!(iterator.next().await.unwrap().from, from, "a position {case}");
+        }
     }
 }

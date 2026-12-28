@@ -237,6 +237,7 @@ mod tests {
 
     use super::*;
     use crate::config::EthereumConfig;
+    use crate::consensus::tests::{Muxer, held_peer};
 
     async fn beacon() -> String {
         let root = format!("0x{}", "00".repeat(32));
@@ -327,6 +328,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_peer_is_crawled_over_the_multiplexer_it_offers() {
+        let eth = EthereumConfig {
+            beacon_node_address: beacon().await,
+            ..EthereumConfig::default()
+        };
+        let crawler = Crawler::new(&eth, &ConsensusConfig::default(), CancellationToken::new())
+            .await
+            .unwrap();
+        for muxer in [Muxer::Yamux, Muxer::Mplex] {
+            let (peer, mut requests) = held_peer(&crawler, muxer).await;
+            let crawled = crawler.crawl(&peer).unwrap();
+            let status = timeout(Duration::from_secs(10), async {
+                requests.recv().await.unwrap().send(()).unwrap();
+                crawled.await.unwrap()
+            })
+            .await
+            .unwrap();
+            assert_eq!(
+                (status.node_record, status.name.as_str()),
+                (peer, "Lighthouse/v8.0.0")
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn a_crawl_finishing_after_the_connection_timeout_is_still_recorded() {
         let consensus = ConsensusConfig {
             connection_timeout: Duration::from_secs(10),
@@ -339,7 +365,7 @@ mod tests {
         let cancel = CancellationToken::new();
         let crawler = Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap();
         let reply_after = consensus.connection_timeout * 4 / 3;
-        let (peer, mut requests) = crate::consensus::tests::held_peer(&crawler).await;
+        let (peer, mut requests) = held_peer(&crawler, Muxer::Yamux).await;
         let ready = Arc::new(SetOnce::new());
         let _ = ready.set(crawler);
         let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));

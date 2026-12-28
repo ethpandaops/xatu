@@ -14,7 +14,9 @@ use discv5::Enr;
 use enr::EnrPublicKey;
 use futures::StreamExt;
 use libp2p::{
-    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, gossipsub, identify, identity, noise,
+    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, gossipsub, identify, identity,
+    multiaddr::Protocol,
+    noise,
     request_response::{self, OutboundRequestId, ProtocolSupport},
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
@@ -110,7 +112,7 @@ fn request_error_type(e: &request_response::OutboundFailure) -> &'static str {
 }
 
 enum Command {
-    Dial(PeerId, Multiaddr, Reply<()>),
+    Dial(PeerId, Vec<Multiaddr>, Reply<()>),
     Identify(PeerId, oneshot::Sender<Identity>),
     Request(PeerId, Rpc, Vec<u8>, RequestReply),
     Disconnect(PeerId),
@@ -162,6 +164,7 @@ impl Crawler {
                 // Teku and Lodestar refuse yamux over TCP.
                 (yamux::Config::default, libp2p_mplex::Config::new),
             )?
+            .with_quic()
             .with_behaviour(|key| {
                 Ok(Behaviour {
                     gossipsub: gossipsub_behaviour()?,
@@ -323,7 +326,7 @@ impl Crawler {
     async fn connect(&self, target: &Target) -> Result<()> {
         let (tx, rx) = oneshot::channel();
         self.cmd
-            .send(Command::Dial(target.peer, target.addr.clone(), tx))
+            .send(Command::Dial(target.peer, target.addrs.clone(), tx))
             .map_err(|_| anyhow!("crawler stopped"))?;
         match timeout(self.config.dial_timeout, rx).await {
             Ok(Ok(Ok(()))) => Ok(()),
@@ -466,7 +469,7 @@ impl Failure {
 
 struct Target {
     peer: PeerId,
-    addr: Multiaddr,
+    addrs: Vec<Multiaddr>,
 }
 
 impl Target {
@@ -474,17 +477,34 @@ impl Target {
         let key = identity::secp256k1::PublicKey::try_from_bytes(&enr.public_key().encode())
             .map_err(|e| anyhow!("invalid enr public key: {e}"))?;
         let peer = PeerId::from_public_key(&identity::PublicKey::from(key));
-        let addr = if let (Some(ip), Some(tcp)) = (enr.ip4(), enr.tcp4()) {
-            format!("/ip4/{ip}/tcp/{tcp}")
-        } else if let (Some(ip), Some(tcp)) = (enr.ip6(), enr.tcp6().or_else(|| enr.tcp4())) {
-            format!("/ip6/{ip}/tcp/{tcp}")
-        } else {
-            bail!("enr has no tcp endpoint");
+        let port = |key: &str| enr.get_decodable::<u16>(key).and_then(Result::ok);
+        let addrs = |ip: Protocol<'static>, tcp: Option<u16>, quic: Option<u16>| {
+            let ip = Multiaddr::from(ip);
+            let tcp = tcp.map(|port| ip.clone().with(Protocol::Tcp(port)));
+            let quic = quic.map(|port| ip.with(Protocol::Udp(port)).with(Protocol::QuicV1));
+            tcp.into_iter().chain(quic).collect::<Vec<_>>()
         };
-        Ok(Self {
-            peer,
-            addr: addr.parse()?,
-        })
+        let ip4 = enr
+            .ip4()
+            .map(|ip| addrs(ip.into(), enr.tcp4(), port("quic")))
+            .unwrap_or_default();
+        let addrs = if ip4.is_empty() {
+            enr.ip6()
+                .map(|ip| {
+                    addrs(
+                        ip.into(),
+                        enr.tcp6().or_else(|| enr.tcp4()),
+                        port("quic6").or_else(|| port("quic")),
+                    )
+                })
+                .unwrap_or_default()
+        } else {
+            ip4
+        };
+        if addrs.is_empty() {
+            bail!("enr has no tcp or quic endpoint");
+        }
+        Ok(Self { peer, addrs })
     }
 }
 
@@ -518,12 +538,12 @@ async fn drive(
 
 fn on_command(swarm: &mut Swarm<Behaviour>, st: &mut State, cmd: Command) {
     match cmd {
-        Command::Dial(peer, addr, reply) => {
+        Command::Dial(peer, addrs, reply) => {
             if swarm.is_connected(&peer) {
                 let _ = reply.send(Err("already connected to peer".to_string()));
                 return;
             }
-            match swarm.dial(DialOpts::peer_id(peer).addresses(vec![addr]).build()) {
+            match swarm.dial(DialOpts::peer_id(peer).addresses(addrs).build()) {
                 Ok(()) => st.dials.entry(peer).or_default().push(reply),
                 Err(e) => {
                     let _ = reply.send(Err(e.to_string()));
@@ -678,7 +698,7 @@ pub(crate) mod tests {
 
     use enr::CombinedKey;
     use futures::stream::FuturesUnordered;
-    use libp2p::{multiaddr::Protocol, request_response::ResponseChannel};
+    use libp2p::request_response::ResponseChannel;
 
     use super::*;
 
@@ -696,11 +716,12 @@ pub(crate) mod tests {
         }
     }
 
-    /// The one multiplexer a peer offers.
-    #[derive(Clone, Copy)]
-    pub(crate) enum Muxer {
-        Yamux,
-        Mplex,
+    /// The one transport a peer serves.
+    #[derive(Clone, Copy, Debug)]
+    pub(crate) enum Transport {
+        TcpYamux,
+        TcpMplex,
+        Quic,
     }
 
     fn peer_behaviour(
@@ -725,30 +746,42 @@ pub(crate) mod tests {
     /// gossipsub, as Lighthouse does.
     pub(crate) async fn held_peer(
         crawler: &Crawler,
-        muxer: Muxer,
+        transport: Transport,
     ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let keypair = identity::secp256k1::Keypair::generate();
         let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
         let builder = SwarmBuilder::with_existing_identity(keypair.into()).with_tokio();
         let tcp = tcp::Config::default();
-        let mut swarm = match muxer {
-            Muxer::Yamux => builder
+        let mut swarm = match transport {
+            Transport::TcpYamux => builder
                 .with_tcp(tcp, noise::Config::new, yamux::Config::default)
                 .unwrap()
                 .with_behaviour(peer_behaviour)
                 .unwrap()
                 .build(),
-            Muxer::Mplex => builder
+            Transport::TcpMplex => builder
                 .with_tcp(tcp, noise::Config::new, libp2p_mplex::Config::new)
                 .unwrap()
                 .with_behaviour(peer_behaviour)
                 .unwrap()
                 .build(),
+            Transport::Quic => builder
+                .with_quic()
+                .with_behaviour(peer_behaviour)
+                .unwrap()
+                .build(),
         };
-        swarm.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
+        let listen = match transport {
+            Transport::TcpYamux | Transport::TcpMplex => "/ip4/127.0.0.1/tcp/0",
+            Transport::Quic => "/ip4/127.0.0.1/udp/0/quic-v1",
+        };
+        swarm.listen_on(listen.parse().unwrap()).unwrap();
         let port = loop {
             if let SwarmEvent::NewListenAddr { address, .. } = swarm.select_next_some().await
-                && let Some(Protocol::Tcp(port)) = address.iter().find(|p| matches!(p, Protocol::Tcp(_)))
+                && let Some(port) = address.iter().find_map(|p| match p {
+                    Protocol::Tcp(port) | Protocol::Udp(port) => Some(port),
+                    _ => None,
+                })
             {
                 break port;
             }
@@ -756,12 +789,14 @@ pub(crate) mod tests {
         let fork_digest = crawler.beacon.status().fork_digest;
         let mut eth2 = fork_digest.to_vec();
         eth2.extend_from_slice(&[0u8; 12]);
-        let enr = Enr::builder()
-            .ip4(Ipv4Addr::LOCALHOST)
+        let mut enr = Enr::builder();
+        enr.ip4(Ipv4Addr::LOCALHOST)
             .tcp4(port)
-            .add_value("eth2", &Bytes::from(eth2))
-            .build(&enr_key)
-            .unwrap();
+            .add_value("eth2", &Bytes::from(eth2));
+        if matches!(transport, Transport::Quic) {
+            enr.add_value("quic", &port);
+        }
+        let enr = enr.build(&enr_key).unwrap();
         let status = ChainStatus {
             fork_digest,
             ..ChainStatus::default()

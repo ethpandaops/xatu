@@ -11,7 +11,7 @@ use std::{
     collections::{HashMap, VecDeque},
     str::FromStr,
     sync::{Arc, OnceLock, RwLock},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use anyhow::{Result, anyhow, bail};
@@ -38,6 +38,7 @@ use crate::{
     blockarchive::{self, Archive},
     config::{BeaconConfig, BlockArchiveConfig},
     gloas::GloasEpochState,
+    location::ChainKey,
 };
 
 #[cfg(test)]
@@ -138,6 +139,7 @@ const METADATA_MODULE: &str = "cannon/ethereum/metadata";
 pub(crate) struct Network {
     pub(crate) name: String,
     pub(crate) id: u64,
+    pub(crate) chain: ChainKey,
 }
 
 struct Metrics {
@@ -334,6 +336,7 @@ impl BeaconNode {
         static NONE: Network = Network {
             name: String::new(),
             id: 0,
+            chain: ChainKey::NONE,
         };
         self.network.get().unwrap_or(&NONE)
     }
@@ -354,6 +357,14 @@ impl BeaconNode {
 
     pub(crate) fn current_epoch(&self) -> u64 {
         self.wallclock().map_or(0, Wallclock::current_epoch)
+    }
+
+    pub(crate) fn epoch_at(&self, t: SystemTime) -> Result<u64> {
+        Ok(self.wallclock()?.epoch_at(t))
+    }
+
+    pub(crate) fn slot_at(&self, t: SystemTime) -> Result<u64> {
+        Ok(self.wallclock()?.slot_at(t))
     }
 
     pub(crate) fn slot_start(&self, slot: u64) -> Duration {
@@ -433,6 +444,11 @@ impl BeaconNode {
             let _ = self.network.set(Network {
                 name,
                 id: meta.deposit_chain_id,
+                chain: ChainKey::new(
+                    meta.deposit_chain_id,
+                    genesis.genesis_time,
+                    genesis.genesis_validators_root,
+                ),
             });
         }
         *self.meta.write().map_err(|_| anyhow!("lock poisoned"))? = Some(Arc::new(meta));

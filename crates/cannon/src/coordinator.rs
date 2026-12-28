@@ -1,11 +1,14 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use xatu_clickhouse::quote;
 use xatu_common::output::xatu::CoordinatorRpc;
 use xatu_proto::xatu::{CannonLocation, CannonType, GetCannonLocationRequest, UpsertCannonLocationRequest};
 
-use crate::config::{COORDINATOR_TYPE_CLICKHOUSE, CoordinatorConfig};
+use crate::{
+    config::{COORDINATOR_TYPE_CLICKHOUSE, CoordinatorConfig},
+    location::ChainKey,
+};
 
 const CREATE_CANNON_LOCATION_TABLE: &str = "CREATE TABLE IF NOT EXISTS cannon_location (
 	network_id String,
@@ -24,6 +27,12 @@ pub(crate) enum Coordinator {
 
 #[derive(Clone)]
 pub(crate) struct Grpc(CoordinatorRpc);
+
+struct Stored {
+    location: CannonLocation,
+    /// `None` when the coordinator predates `GetCannonLocationResponse.update_time`.
+    written: Option<SystemTime>,
+}
 
 impl Coordinator {
     pub(crate) async fn new(config: &CoordinatorConfig) -> Result<Self> {
@@ -44,21 +53,78 @@ impl Coordinator {
         typ: CannonType,
         network_id: &str,
     ) -> Result<Option<CannonLocation>> {
+        Ok(self.stored(typ, network_id).await?.map(|s| s.location))
+    }
+
+    /// Copies the position stored under the bare chain ID to the chain's own key, unless the
+    /// chain already has one or that position belongs to another chain with the same ID.
+    ///
+    /// The position is another chain's when it was last written before this chain's genesis, or
+    /// when `reachable` says this chain had not got that far by then. The original is left in
+    /// place for a Cannon that still reads it.
+    pub(crate) async fn adopt_shared_location(
+        &self,
+        typ: CannonType,
+        chain: &ChainKey,
+        reachable: impl FnOnce(&CannonLocation, SystemTime) -> Result<bool>,
+    ) -> Result<()> {
+        let Some(shared) = chain.shared() else {
+            return Ok(());
+        };
+        if self.stored(typ, chain.key()).await?.is_some() {
+            return Ok(());
+        }
+        let Some(Stored {
+            mut location,
+            written,
+        }) = self.stored(typ, &shared.key).await?
+        else {
+            return Ok(());
+        };
+        let written = written.with_context(|| {
+            format!(
+                "the coordinator does not say when the {} location of chain ID {} was written, so it \
+                 may belong to another chain with that ID: upgrade the Xatu server",
+                typ.as_str_name(),
+                shared.key
+            )
+        })?;
+        let adopted = written >= shared.genesis && reachable(&location, written)?;
+        tracing::info!(
+            cannon_type = typ.as_str_name(),
+            chain_id = %shared.key,
+            chain = chain.key(),
+            adopted,
+            "Found a location stored under the chain ID"
+        );
+        if adopted {
+            location.network_id = chain.key().to_string();
+            self.upsert_cannon_location(location).await?;
+        }
+        Ok(())
+    }
+
+    async fn stored(&self, typ: CannonType, network_id: &str) -> Result<Option<Stored>> {
         match self {
-            Self::Grpc(g) => g.get_cannon_location(typ, network_id).await,
+            Self::Grpc(g) => g.stored(typ, network_id).await,
             Self::ClickHouse(client) => {
-                let value: Option<String> = client
+                let row: Option<(String, u64)> = client
                     .fetch_optional(&format!(
-                        "SELECT value FROM cannon_location WHERE network_id = {} AND type = {} \
+                        "SELECT value, version FROM cannon_location WHERE network_id = {} AND type = {} \
                          ORDER BY version DESC LIMIT 1",
                         quote(network_id),
                         quote(typ.as_str_name())
                     ))
                     .await
                     .map_err(|e| anyhow!("reading cannon location: {e}"))?;
-                value
-                    .map(|v| serde_json::from_str(&v).map_err(|e| anyhow!("decoding cannon location: {e}")))
-                    .transpose()
+                row.map(|(value, version)| {
+                    Ok(Stored {
+                        location: serde_json::from_str(&value)
+                            .map_err(|e| anyhow!("decoding cannon location: {e}"))?,
+                        written: Some(UNIX_EPOCH + Duration::from_nanos(version)),
+                    })
+                })
+                .transpose()
             }
         }
     }
@@ -100,13 +166,14 @@ impl Grpc {
         )?))
     }
 
-    async fn get_cannon_location(&self, typ: CannonType, network_id: &str) -> Result<Option<CannonLocation>> {
+    async fn stored(&self, typ: CannonType, network_id: &str) -> Result<Option<Stored>> {
         let req = self.0.request(GetCannonLocationRequest {
             r#type: typ as i32,
             network_id: network_id.to_string(),
         });
-        let res = self.0.client.clone().get_cannon_location(req).await?;
-        Ok(res.into_inner().location)
+        let res = self.0.client.clone().get_cannon_location(req).await?.into_inner();
+        let written = res.update_time.map(SystemTime::try_from).transpose()?;
+        Ok(res.location.map(|location| Stored { location, written }))
     }
 
     async fn upsert_cannon_location(&self, location: CannonLocation) -> Result<()> {

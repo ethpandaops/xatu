@@ -732,7 +732,11 @@ message GetCannonLocationRequest {
   CannonType type = 2;
 }
 
-message GetCannonLocationResponse { CannonLocation location = 1; }
+message GetCannonLocationResponse {
+  CannonLocation location = 1;
+  // When the location was last written. Unset when there is no location.
+  google.protobuf.Timestamp update_time = 2;
+}
 
 message UpsertCannonLocationRequest { CannonLocation location = 1; }
 

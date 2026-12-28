@@ -465,35 +465,30 @@ impl Client {
         Ok(())
     }
 
-    /// Of the activities with the same ENR and client, the last one wins.
+    /// Of the activities with the same ENR and client, the last one wins. An activity for a record
+    /// that is not in `node_record`, such as a client's own seed peer, is skipped.
     pub async fn upsert_node_record_activities(&self, activities: &[Activity]) -> Result<()> {
         let mut seen = HashSet::new();
-        let mut latest: Vec<&Activity> = activities
+        let latest: Vec<&Activity> = activities
             .iter()
             .rev()
             .filter(|a| seen.insert((a.enr.as_str(), a.client_id.as_str())))
             .collect();
-        latest.reverse();
-        let now = SystemTime::now();
-        for batch in latest.chunks(ROWS_PER_STATEMENT) {
-            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 5);
-            let mut rows = Vec::with_capacity(batch.len());
-            for a in batch {
-                let start = params.len() + 1;
-                params.push(Box::new(a.enr.clone()));
-                params.push(Box::new(a.client_id.clone()));
-                params.push(Box::new(now));
-                params.push(Box::new(now));
-                params.push(Box::new(a.connected));
-                rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
-            }
-            let sql = format!(
-                "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
-                 ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
-                rows.join(", ")
-            );
-            self.exec(&sql, &params).await?;
-        }
+        let params: Vec<Param> = vec![
+            Box::new(latest.iter().map(|a| a.enr.clone()).collect::<Vec<_>>()),
+            Box::new(latest.iter().map(|a| a.client_id.clone()).collect::<Vec<_>>()),
+            Box::new(latest.iter().map(|a| a.connected).collect::<Vec<_>>()),
+            Box::new(SystemTime::now()),
+        ];
+        self.exec(
+            "INSERT INTO node_record_activity (enr, client_id, create_time, update_time, connected) \
+             SELECT a.enr, a.client_id, $4, $4, a.connected \
+             FROM unnest($1::text[], $2::text[], $3::bool[]) AS a (enr, client_id, connected) \
+             JOIN node_record AS nr ON nr.enr = a.enr \
+             ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
+            &params,
+        )
+        .await?;
         Ok(())
     }
 

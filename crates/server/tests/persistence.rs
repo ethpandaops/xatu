@@ -482,6 +482,59 @@ async fn coordinate_execution_releases_failing_records_and_hands_out_the_freshes
 
 #[tokio::test]
 #[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_execution_hands_out_records_to_a_client_whose_seed_peer_is_not_stored() {
+    let db = Database::new().await.unwrap();
+    let client = db.client().unwrap();
+    let [held, available] = ["held", "available"].map(|n| format!("enr:-coordinate-seed-{n}"));
+    let records: Vec<NodeRecord> = [&held, &available]
+        .iter()
+        .map(|enr| NodeRecord {
+            enr: (*enr).clone(),
+            id: Some("v4".into()),
+            ..NodeRecord::default()
+        })
+        .collect();
+    client.insert_node_records(&records).await.unwrap();
+    client
+        .insert_node_record_execution(&ExecutionStatus {
+            enr: available.clone(),
+            network_id: "7703".into(),
+            ..ExecutionStatus::default()
+        })
+        .await
+        .unwrap();
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+    let reported = |enr: &str| CoordinatedNodeRecord {
+        node_record: enr.into(),
+        connected: true,
+        connection_attempts: 1,
+    };
+
+    let res = service
+        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
+            node_records: vec![reported("enode://seed@192.0.2.1:30303"), reported(&held)],
+            limit: 3,
+            network_ids: vec![7703],
+            client_id: "coordinate-seed".into(),
+            ..CoordinateExecutionNodeRecordsRequest::default()
+        }))
+        .await
+        .unwrap();
+    let active: Vec<String> = db
+        .admin
+        .query("SELECT enr FROM node_record_activity ORDER BY enr", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+
+    assert!(res.into_inner().node_records.contains(&available));
+    assert_eq!(active, [available, held]);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
 async fn coordinate_execution_withholds_a_released_record_from_its_client_for_a_cooldown() {
     let db = Database::new().await.unwrap();
     let raw = db.connect().await.unwrap();

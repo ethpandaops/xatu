@@ -3,10 +3,10 @@
 //!
 //! [`decode`] reads two encodings:
 //!
-//! - the proof-frame encoding of [EIP-8141] at [`4ac9c0fd`],
+//! - the proof-frame encoding of [EIP-8141] at [`19ca3abf`],
 //!   `[chain_id, nonce_keys, nonce, sender, frames, fees, blob_versioned_hashes]` with
 //!   `nonce_keys` reserved and empty, which carries signatures and other proofs in PROOF (mode 3)
-//!   frames and is identified by a hash binding the signature hash to the proofs;
+//!   frames and is identified by its signature hash, a SHAKE256 hash that leaves the proofs out;
 //! - the earlier signature-list encoding,
 //!   `[chain_id, nonce_keys?, nonce_seq, sender, frames, signatures, fees, blob_versioned_hashes]`,
 //!   whose hash is `keccak256(0x06 || payload)`. `nonce_keys` ([EIP-8250] keyed nonces) is present
@@ -19,7 +19,7 @@
 //! [EIP-8141]: https://eips.ethereum.org/EIPS/eip-8141
 //! [EIP-8250]: https://eips.ethereum.org/EIPS/eip-8250
 //! [EIP-7594]: https://eips.ethereum.org/EIPS/eip-7594
-//! [`4ac9c0fd`]: https://github.com/ethereum/EIPs/blob/4ac9c0fd/EIPS/eip-8141.md
+//! [`19ca3abf`]: https://github.com/ethereum/EIPs/blob/19ca3abf/EIPS/eip-8141.md
 //! [EIP-7906]: https://eips.ethereum.org/EIPS/eip-7906
 
 use alloy_consensus::TxEip8141;
@@ -30,15 +30,24 @@ use alloy_eips::{
         FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN, FRAME_TX_TYPE, TX_VALUE_COST,
     },
 };
-use alloy_primitives::{Address, B256, Bytes, U256, keccak256};
+use alloy_primitives::{Address, B256, Bytes, U256, address, keccak256};
 use alloy_rlp::{Decodable, Encodable, Header, RlpDecodable, RlpEncodable};
+use sha3::{
+    Shake256,
+    digest::{ExtendableOutput, Update, XofReader},
+};
 
 /// The EIP-2718 type byte of a frame transaction.
 pub const TX_TYPE: u8 = FRAME_TX_TYPE;
 
 const GAS_PER_BLOB: u64 = 131_072;
 const MODE_PROOF: u64 = 3;
-const PROOF_CLAIM_SIZE: usize = 64;
+const ELIDED_FLAG: u64 = 0x40;
+const PROOF_FLOOR_GAS_PER_BYTE: u64 = 48;
+const PROTOCOL_VERIFIERS: [Address; 2] = [
+    address!("00000000000000000000000000000000000081a1"),
+    address!("00000000000000000000000000000000000081a3"),
+];
 
 /// Why a transaction could not be decoded or priced.
 #[derive(Debug, thiserror::Error)]
@@ -53,8 +62,8 @@ pub enum Error {
     FieldCount(usize),
     #[error("frame transaction has no frames")]
     NoFrames,
-    #[error("proof frame {index} has {len} data bytes")]
-    ShortProofFrame { index: usize, len: usize },
+    #[error("proof frame {index} has no valid claim in its {len} data bytes")]
+    InvalidClaim { index: usize, len: usize },
     #[error("frame gas limits overflow")]
     GasOverflow,
     #[error("frame transaction has zero gas")]
@@ -184,7 +193,7 @@ fn decode_payload(payload: &[u8]) -> Result<FrameTransaction, Error> {
     let hash = if has_signatures {
         typed_hash(payload)
     } else {
-        identifying_hash(payload)?
+        signature_hash(payload)?
     };
     Ok(FrameTransaction {
         chain_id,
@@ -202,10 +211,9 @@ fn decode_payload(payload: &[u8]) -> Result<FrameTransaction, Error> {
     })
 }
 
-/// The proof-frame encoding's hash: `keccak256(0x06 || rlp([signature_hash, keccak256(proof digests)]))`.
-/// The signature hash is `keccak256(0x06 || payload)` with each PROOF frame's data replaced by
-/// `rlp([claim, len(proof)])`.
-fn identifying_hash(payload: &[u8]) -> Result<B256, Error> {
+/// The proof-frame encoding's hash: the first 32 bytes of `shake256(0x06 || payload)`, with
+/// [`ELIDED_FLAG`] set on each PROOF frame and its data replaced by `claim || uint32be(len(proof))`.
+fn signature_hash(payload: &[u8]) -> Result<B256, Error> {
     let field = rlp("frames");
     let mut fields = raw_items(payload).map_err(field)?;
     let frames_index = fields
@@ -213,32 +221,35 @@ fn identifying_hash(payload: &[u8]) -> Result<B256, Error> {
         .checked_sub(3)
         .ok_or(Error::FieldCount(fields.len()))?;
     let mut frames = raw_items(&fields[frames_index]).map_err(field)?;
-    let mut digests = Vec::new();
     for (index, raw) in frames.iter_mut().enumerate() {
-        let frame = Frame::decode(&mut &raw[..]).map_err(field)?;
-        if frame.mode != MODE_PROOF {
+        let mut frame = Frame::decode(&mut &raw[..]).map_err(field)?;
+        if frame.mode != MODE_PROOF || frame.flags & ELIDED_FLAG != 0 {
             continue;
         }
-        if frame.data.len() < PROOF_CLAIM_SIZE {
-            return Err(Error::ShortProofFrame {
-                index,
-                len: frame.data.len(),
-            });
-        }
-        let (claim, proof) = frame.data.split_at(PROOF_CLAIM_SIZE);
-        let digest = keccak256(proof);
-        digests.extend_from_slice(digest.as_slice());
-        let elided = [encoded(claim), encoded(&(proof.len() as u64))];
-        let mut frame_fields = raw_items(raw).map_err(field)?;
-        if let Some(data) = frame_fields.last_mut() {
-            *data = list(&elided);
-        }
-        *raw = list(&frame_fields);
+        let len = frame.data.len();
+        let (claim, proof) = split_claim(&frame.data).ok_or(Error::InvalidClaim { index, len })?;
+        let proof_len = u32::try_from(proof.len()).map_err(|_| Error::InvalidClaim { index, len })?;
+        frame.data = [claim, &proof_len.to_be_bytes()].concat().into();
+        frame.flags |= ELIDED_FLAG;
+        *raw = encoded(&frame);
     }
     fields[frames_index] = list(&frames);
-    let signature_hash = typed_hash(&list(&fields));
-    let preimage = list(&[encoded(&signature_hash), encoded(&keccak256(&digests))]);
-    Ok(typed_hash(&preimage))
+    let mut hasher = Shake256::default();
+    hasher.update(&[TX_TYPE]);
+    hasher.update(&list(&fields));
+    let mut hash = B256::ZERO;
+    hasher.finalize_xof().read(hash.as_mut_slice());
+    Ok(hash)
+}
+
+/// Splits a PROOF frame's data into its claim, `k || m || key (k bytes) || msg (m bytes)`, and its
+/// proof.
+fn split_claim(data: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (&[k, m], _) = data.split_first_chunk()?;
+    if !(32..=64).contains(&k) || !(32..=64).contains(&m) {
+        return None;
+    }
+    data.split_at_checked(2 + usize::from(k) + usize::from(m))
 }
 
 impl FrameTransaction {
@@ -276,7 +287,7 @@ impl FrameTransaction {
     fn proof_frame_max_gas(&self, frame_limits: u64) -> Result<u64, Error> {
         let mut base = FRAME_TX_INTRINSIC_COST;
         let mut tokens = 0u64;
-        let mut content_bytes = 0u64;
+        let mut frame_floor = 0u64;
         let mut state = 0u64;
         for frame in &self.frames {
             base += FRAME_TX_PER_FRAME_COST;
@@ -288,19 +299,24 @@ impl FrameTransaction {
                 base += TX_VALUE_COST;
             }
             state = state.wrapping_add(frame.limits.state);
-            tokens += if frame.mode == MODE_PROOF && frame.data.len() >= PROOF_CLAIM_SIZE {
-                let (claim, proof) = frame.data.split_at(PROOF_CLAIM_SIZE);
-                tokens_in_calldata(claim) + 4 * proof.len() as u64
-            } else {
-                tokens_in_calldata(&frame.data)
+            let (priced_by_content, proof) = match split_claim(&frame.data) {
+                Some(parts) if frame.mode == MODE_PROOF => parts,
+                _ => (&frame.data[..], &[][..]),
             };
-            content_bytes += frame.length() as u64;
+            let proof_bytes = proof.len() as u64;
+            tokens += tokens_in_calldata(priced_by_content) + 4 * proof_bytes;
+            let floor_per_byte = FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN * 4;
+            let discount = if PROTOCOL_VERIFIERS.iter().any(|v| *frame.target == v.as_slice()) {
+                floor_per_byte - PROOF_FLOOR_GAS_PER_BYTE
+            } else {
+                0
+            };
+            frame_floor += floor_per_byte * frame.length() as u64 - discount * proof_bytes;
         }
         let standard = (base + FRAME_TX_DATA_TOKEN_STANDARD_COST * tokens)
             .checked_add(frame_limits)
             .ok_or(Error::GasOverflow)?;
-        let floor = (FRAME_TX_INTRINSIC_COST + FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN * 4 * content_bytes)
-            .wrapping_add(state);
+        let floor = (FRAME_TX_INTRINSIC_COST + frame_floor).wrapping_add(state);
         Ok(standard.max(floor))
     }
 

@@ -20,6 +20,7 @@ clickhouse.workspace = true
 clickhouse-types.workspace = true
 clickhouse-c-rs.workspace = true
 futures.workspace = true
+hex.workspace = true
 hyper-rustls.workspace = true
 hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
 pbjson-types.workspace = true
@@ -32,6 +33,8 @@ ruint.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
+sha2.workspace = true
+snap.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tower.workspace = true

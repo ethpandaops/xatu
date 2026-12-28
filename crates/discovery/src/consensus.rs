@@ -44,7 +44,6 @@ const MODULE: &str = "consensus_crawler";
 const ERR_TOO_SOON: &str = "too soon";
 const ERR_IDENTIFY_TIMEOUT: &str = "identify protocol timeout";
 const ERR_REQUEST_STATUS: &str = "failed to request status";
-const ERR_REQUEST_METADATA: &str = "failed to request metadata";
 const REQ_CREATE_STREAM: &str = "failed to create stream";
 const REQ_READ_RESPONSE: &str = "failed to read response";
 const REQ_INVALID_RESPONSE: &str = "received invalid response";
@@ -62,7 +61,6 @@ struct Behaviour {
 #[derive(Clone, Copy)]
 enum Rpc {
     Status,
-    Metadata,
     Goodbye,
 }
 
@@ -390,15 +388,6 @@ impl Crawler {
                 hex::encode(theirs.fork_digest)
             )));
         }
-        self.request_counted(
-            target.peer,
-            Rpc::Metadata,
-            identity.pick(METADATA_V3, METADATA_V2),
-            Vec::new(),
-        )
-        .await
-        .map_err(|()| Failure::retry(ERR_REQUEST_METADATA))?;
-
         let chain = &self.beacon.chain;
         Ok(ConsensusNodeStatus {
             node_record: record.to_string(),
@@ -532,7 +521,6 @@ fn on_command(swarm: &mut Swarm<Behaviour>, st: &mut State, cmd: Command) {
             let b = swarm.behaviour_mut();
             let id = match rpc {
                 Rpc::Status => b.status.send_request(&peer, payload),
-                Rpc::Metadata => b.metadata.send_request(&peer, payload),
                 Rpc::Goodbye => b.goodbye.send_request(&peer, payload),
             };
             st.requests.insert(id, reply);
@@ -678,20 +666,20 @@ pub(crate) mod tests {
 
     fn held(
         requests: &mpsc::UnboundedSender<oneshot::Sender<()>>,
-        rpc: Rpc,
         channel: Channel,
-    ) -> impl Future<Output = (Rpc, Channel)> {
+    ) -> impl Future<Output = Channel> {
         let (release, released) = oneshot::channel();
         let _ = requests.send(release);
         async move {
             let _ = released.await;
-            (rpc, channel)
+            channel
         }
     }
 
     /// Serves a peer on the crawler's network and returns its node record and a
-    /// receiver of one release per status or metadata request the peer
-    /// receives, in order. The peer answers a request once its release fires.
+    /// receiver of one release per status request the peer receives. The peer
+    /// answers a request once its release fires, then disconnects, as Lighthouse
+    /// does to a peer without gossipsub.
     pub(crate) async fn held_peer(
         crawler: &Crawler,
     ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
@@ -744,21 +732,22 @@ pub(crate) mod tests {
                         SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::Message {
                             message: request_response::Message::Request { channel, .. },
                             ..
-                        })) => pending.push(held(&requests, Rpc::Status, channel)),
-                        SwarmEvent::Behaviour(BehaviourEvent::Metadata(request_response::Event::Message {
-                            message: request_response::Message::Request { channel, .. },
+                        })) => pending.push(held(&requests, channel)),
+                        SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::ResponseSent {
+                            peer,
                             ..
-                        })) => pending.push(held(&requests, Rpc::Metadata, channel)),
+                        })) => {
+                            // Closing at once can drop the response before the crawler reads it.
+                            sleep(Duration::from_millis(200)).await;
+                            let _ = swarm.disconnect_peer_id(peer);
+                        }
                         _ => {}
                     },
-                    Some((rpc, channel)) = pending.next(), if !pending.is_empty() => {
-                        let b = swarm.behaviour_mut();
-                        let _ = match rpc {
-                            Rpc::Status => b.status.send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone())),
-                            Rpc::Metadata | Rpc::Goodbye => b
-                                .metadata
-                                .send_response(channel, (StreamProtocol::new(METADATA_V2), metadata_ssz())),
-                        };
+                    Some(channel) = pending.next(), if !pending.is_empty() => {
+                        let _ = swarm
+                            .behaviour_mut()
+                            .status
+                            .send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone()));
                     }
                 }
             }

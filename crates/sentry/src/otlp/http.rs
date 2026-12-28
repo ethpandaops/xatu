@@ -38,7 +38,7 @@ pub(super) fn router(inner: Arc<Inner>) -> Router {
                     headers,
                     body,
                     "ExportLogsServiceRequest",
-                    move |req, cancel| Box::pin(async move { logs.export_logs(&req, &cancel).await }),
+                    move |req, cancel| Box::pin(async move { logs.receive_logs(req, &cancel).await }),
                 )
             }),
         )
@@ -50,7 +50,7 @@ pub(super) fn router(inner: Arc<Inner>) -> Router {
                     headers,
                     body,
                     "ExportMetricsServiceRequest",
-                    move |req, cancel| Box::pin(async move { inner.export_metrics(&req, &cancel).await }),
+                    move |req, cancel| Box::pin(async move { inner.receive_metrics(req, &cancel).await }),
                 )
             }),
         )

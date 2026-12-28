@@ -12,7 +12,7 @@ mod orbit;
 mod pq;
 mod record;
 
-use std::{collections::HashMap, net::SocketAddr, sync::Arc};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 
 use anyhow::{Result, anyhow, bail};
 use futures::future::BoxFuture;
@@ -32,7 +32,9 @@ use opentelemetry_proto::tonic::{
     resource::v1::Resource,
 };
 use prometheus::CounterVec;
+use prost::Message;
 use serde::{Deserialize, Serialize};
+use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use tonic::codec::CompressionEncoding;
 use tracing::Instrument;
@@ -49,6 +51,8 @@ pub const LOGS_PATH: &str = "/v1/logs";
 pub const METRICS_PATH: &str = "/v1/metrics";
 
 const MAX_REQUEST_BYTES: usize = 16 << 20;
+const MAX_HELD_BYTES: usize = 32 << 20;
+const METADATA_POLL: Duration = Duration::from_millis(250);
 
 /// `otlp`: the OTLP receiver for client telemetry events and metrics.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -180,6 +184,9 @@ pub struct Receiver {
 }
 
 struct Inner {
+    stop: CancellationToken,
+    /// The bytes of requests that may wait for the client metadata.
+    held: Arc<Semaphore>,
     config: Config,
     meta: MetaFn,
     emit: EmitFn,
@@ -242,6 +249,7 @@ impl Receiver {
     /// A receiver for every registered converter, counting into the
     /// `xatu_sentry_otlp_*` metrics.
     pub fn new(config: Config, meta: MetaFn, emit: EmitFn) -> Result<Self> {
+        let stop = CancellationToken::new();
         let mut converters = HashMap::new();
         for c in pq::converters()
             .into_iter()
@@ -254,13 +262,15 @@ impl Receiver {
         }
         Ok(Self {
             inner: Arc::new(Inner {
+                stop: stop.clone(),
+                held: Arc::new(Semaphore::new(MAX_HELD_BYTES)),
                 config,
                 meta,
                 emit,
                 metrics: Metrics::new(),
                 converters,
             }),
-            stop: CancellationToken::new(),
+            stop,
             servers: std::sync::Mutex::new(Vec::new()),
         })
     }
@@ -399,6 +409,78 @@ impl Inner {
             .metric_name_prefixes
             .iter()
             .any(|p| name.starts_with(p.as_str()))
+    }
+
+    async fn receive_logs(
+        self: &Arc<Self>,
+        req: ExportLogsServiceRequest,
+        cancel: &CancellationToken,
+    ) -> Result<ExportLogsServiceResponse, String> {
+        let req = Arc::new(req);
+        let (inner, held) = (Arc::clone(self), Arc::clone(&req));
+        if self.hold(req.encoded_len(), async move {
+            inner
+                .export_logs(&held, &CancellationToken::new())
+                .await
+                .map(|_| ())
+        }) {
+            return Ok(ExportLogsServiceResponse::default());
+        }
+        self.export_logs(&req, cancel).await
+    }
+
+    async fn receive_metrics(
+        self: &Arc<Self>,
+        req: ExportMetricsServiceRequest,
+        cancel: &CancellationToken,
+    ) -> Result<ExportMetricsServiceResponse, String> {
+        let req = Arc::new(req);
+        let (inner, held) = (Arc::clone(self), Arc::clone(&req));
+        if self.hold(req.encoded_len(), async move {
+            inner
+                .export_metrics(&held, &CancellationToken::new())
+                .await
+                .map(|_| ())
+        }) {
+            return Ok(ExportMetricsServiceResponse::default());
+        }
+        self.export_metrics(&req, cancel).await
+    }
+
+    /// Runs `export` once the client metadata is available. Clients send records once, at start,
+    /// that they never repeat, while the beacon node cannot describe itself yet, and may drop a
+    /// refused request. Returns false when the metadata is available or too much is already held.
+    fn hold(
+        self: &Arc<Self>,
+        bytes: usize,
+        export: impl Future<Output = Result<(), String>> + Send + 'static,
+    ) -> bool {
+        if (self.meta)().is_ok() {
+            return false;
+        }
+        let Ok(permit) = u32::try_from(bytes)
+            .map_err(|_| ())
+            .and_then(|n| Arc::clone(&self.held).try_acquire_many_owned(n).map_err(|_| ()))
+        else {
+            return false;
+        };
+        let inner = Arc::clone(self);
+        tokio::spawn(
+            async move {
+                let _permit = permit;
+                while (inner.meta)().is_err() {
+                    tokio::select! {
+                        () = inner.stop.cancelled() => return,
+                        () = tokio::time::sleep(METADATA_POLL) => {}
+                    }
+                }
+                if let Err(e) = export.await {
+                    tracing::warn!(module = "sentry/otlp", error = %e, "Dropped OTLP telemetry held at start");
+                }
+            }
+            .in_current_span(),
+        );
+        true
     }
 
     async fn export_logs(
@@ -614,7 +696,7 @@ impl LogsService for Grpc {
     ) -> Result<tonic::Response<ExportLogsServiceResponse>, tonic::Status> {
         let inner = self.0.clone();
         let req = request.into_inner();
-        detached(move |cancel| Box::pin(async move { inner.export_logs(&req, &cancel).await }))
+        detached(move |cancel| Box::pin(async move { inner.receive_logs(req, &cancel).await }))
             .await
             .map(tonic::Response::new)
             .map_err(tonic::Status::unavailable)
@@ -629,7 +711,7 @@ impl MetricsService for Grpc {
     ) -> Result<tonic::Response<ExportMetricsServiceResponse>, tonic::Status> {
         let inner = self.0.clone();
         let req = request.into_inner();
-        detached(move |cancel| Box::pin(async move { inner.export_metrics(&req, &cancel).await }))
+        detached(move |cancel| Box::pin(async move { inner.receive_metrics(req, &cancel).await }))
             .await
             .map(tonic::Response::new)
             .map_err(tonic::Status::unavailable)

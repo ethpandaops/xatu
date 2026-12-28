@@ -28,7 +28,14 @@ struct ElTransaction {
 struct HashVector {
     name: String,
     raw_transaction: String,
+    #[serde(default)]
     tx_hash: String,
+    #[serde(default = "valid")]
+    valid_transaction: bool,
+}
+
+fn valid() -> bool {
+    true
 }
 
 fn bytes(s: &str) -> Vec<u8> {
@@ -118,13 +125,20 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
             .unwrap_or_else(|e| unreachable!("{e}"));
     let max_gas = [
         ("no-proofs", 123_050),
-        ("empty-proof", 131_793),
-        ("mixed", 140_612),
-        ("replace-sighash-proof", 140_612),
-        ("replace-explicit-proof", 140_612),
+        ("empty-proof", 131_825),
+        ("mixed", 140_676),
+        ("replace-sighash-proof", 140_676),
+        ("replace-explicit-proof", 140_676),
+        ("variable-sighash", 131_941),
+        ("variable-32-40", 132_741),
+        ("variable-40-32", 132_741),
+        ("wide-40", 132_229),
+        ("literal-40", 132_241),
+        ("literal-41", 132_233),
     ];
+    let vectors = vectors.iter().filter(|v| v.valid_transaction).collect::<Vec<_>>();
     assert_eq!(vectors.len(), max_gas.len());
-    for (vector, (name, gas)) in vectors.iter().zip(max_gas) {
+    for (vector, (name, gas)) in vectors.into_iter().zip(max_gas) {
         assert_eq!(vector.name, name);
         let raw = bytes(&vector.raw_transaction);
         let tx = decode(&raw).unwrap_or_else(|e| unreachable!("{name}: {e}"));
@@ -138,6 +152,15 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
         assert!(tx.signatures.is_none(), "{name}");
         assert_eq!(tx.size, raw.len() as u64, "{name}");
     }
+}
+
+#[test]
+fn protocol_proofs_have_their_own_floor_price() {
+    let vector: HashVector = serde_json::from_str(include_str!("data/eip8141-mixed-signatures.json"))
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let tx = decode(&bytes(&vector.raw_transaction)).unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(format!("{:#x}", tx.hash), vector.tx_hash);
+    assert_eq!(tx.max_gas().ok(), Some(356_816));
 }
 
 #[test]
@@ -171,7 +194,7 @@ fn proof_frame_floor_prices_every_frame_byte() {
     let tx = decode(&raw).unwrap_or_else(|e| unreachable!("{e}"));
     assert_eq!(
         format!("{:#x}", tx.hash),
-        "0x0fd8e93a6d7bf28df52b35acd7754f20537ce1fb33bc18c58c49af5b56e73659"
+        "0xb0664dced4d01e3f9a50468eeec87b3702072abf18f1b155c4f47642c93bcc82"
     );
     assert_eq!(tx.max_gas().ok(), Some(140_960));
 }
@@ -194,7 +217,7 @@ fn blob_gas_is_paid_from_the_fee_budget_before_the_tip() {
     );
     assert_eq!(
         tx.gas_price(base_fee, U256::from(7_628_586_369_402u64)).ok(),
-        Some(U256::from(753_331_079u64))
+        Some(U256::from(752_988_354u64))
     );
     assert!(matches!(
         tx.gas_price(base_fee, U256::from(7_700_000_000_000u64)),

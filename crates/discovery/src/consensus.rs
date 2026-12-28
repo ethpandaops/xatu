@@ -14,7 +14,7 @@ use discv5::Enr;
 use enr::EnrPublicKey;
 use futures::StreamExt;
 use libp2p::{
-    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, identify, identity, noise,
+    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, gossipsub, identify, identity, noise,
     request_response::{self, OutboundRequestId, ProtocolSupport},
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
@@ -51,6 +51,8 @@ const REQ_DECODE_RESPONSE: &str = "failed to decode response";
 
 #[derive(NetworkBehaviour)]
 struct Behaviour {
+    /// Subscribes to nothing. Lighthouse bans a peer that doesn't speak gossipsub.
+    gossipsub: gossipsub::Behaviour,
     identify: identify::Behaviour,
     status: request_response::Behaviour<SszSnappy>,
     metadata: request_response::Behaviour<SszSnappy>,
@@ -121,6 +123,16 @@ pub(crate) struct Crawler {
     cooloff: Mutex<HashMap<PeerId, Instant>>,
 }
 
+fn gossipsub_behaviour() -> Result<gossipsub::Behaviour, Box<dyn std::error::Error + Send + Sync>> {
+    let config = gossipsub::ConfigBuilder::default()
+        .validation_mode(gossipsub::ValidationMode::Anonymous)
+        .build()?;
+    Ok(gossipsub::Behaviour::new(
+        gossipsub::MessageAuthenticity::Anonymous,
+        config,
+    )?)
+}
+
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
     request_response::Behaviour::new(
         protocols
@@ -145,15 +157,18 @@ impl Crawler {
                 noise::Config::new,
                 yamux::Config::default,
             )?
-            .with_behaviour(|key| Behaviour {
-                identify: identify::Behaviour::new(
-                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
-                        .with_agent_version(user_agent),
-                ),
-                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
-                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
-                ping: rpc_behaviour(&[PING_V1]),
-                goodbye: rpc_behaviour(&[GOODBYE_V1]),
+            .with_behaviour(|key| {
+                Ok(Behaviour {
+                    gossipsub: gossipsub_behaviour()?,
+                    identify: identify::Behaviour::new(
+                        identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                            .with_agent_version(user_agent),
+                    ),
+                    status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+                    metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+                    ping: rpc_behaviour(&[PING_V1]),
+                    goodbye: rpc_behaviour(&[GOODBYE_V1]),
+                })
             })?
             .with_swarm_config(|_| {
                 libp2p::swarm::Config::with_executor(|connection| {
@@ -678,8 +693,8 @@ pub(crate) mod tests {
 
     /// Serves a peer on the crawler's network and returns its node record and a
     /// receiver of one release per status request the peer receives. The peer
-    /// answers a request once its release fires, then disconnects, as Lighthouse
-    /// does to a peer without gossipsub.
+    /// answers a request once its release fires, and disconnects a peer without
+    /// gossipsub, as Lighthouse does.
     pub(crate) async fn held_peer(
         crawler: &Crawler,
     ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
@@ -689,15 +704,18 @@ pub(crate) mod tests {
             .with_tokio()
             .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
             .unwrap()
-            .with_behaviour(|key| Behaviour {
-                identify: identify::Behaviour::new(
-                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
-                        .with_agent_version("Lighthouse/v8.0.0".to_string()),
-                ),
-                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
-                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
-                ping: rpc_behaviour(&[PING_V1]),
-                goodbye: rpc_behaviour(&[GOODBYE_V1]),
+            .with_behaviour(|key| {
+                Ok(Behaviour {
+                    gossipsub: gossipsub_behaviour()?,
+                    identify: identify::Behaviour::new(
+                        identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                            .with_agent_version("Lighthouse/v8.0.0".to_string()),
+                    ),
+                    status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+                    metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+                    ping: rpc_behaviour(&[PING_V1]),
+                    goodbye: rpc_behaviour(&[GOODBYE_V1]),
+                })
             })
             .unwrap()
             .build();
@@ -733,13 +751,10 @@ pub(crate) mod tests {
                             message: request_response::Message::Request { channel, .. },
                             ..
                         })) => pending.push(held(&requests, channel)),
-                        SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::ResponseSent {
-                            peer,
-                            ..
-                        })) => {
-                            // Closing at once can drop the response before the crawler reads it.
-                            sleep(Duration::from_millis(200)).await;
-                            let _ = swarm.disconnect_peer_id(peer);
+                        SwarmEvent::Behaviour(BehaviourEvent::Gossipsub(
+                            gossipsub::Event::GossipsubNotSupported { peer_id },
+                        )) => {
+                            let _ = swarm.disconnect_peer_id(peer_id);
                         }
                         _ => {}
                     },

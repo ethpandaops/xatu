@@ -486,18 +486,15 @@ impl Target {
         };
         let ip4 = enr
             .ip4()
-            .map(|ip| addrs(ip.into(), enr.tcp4(), port("quic")))
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |ip| addrs(ip.into(), enr.tcp4(), port("quic")));
         let addrs = if ip4.is_empty() {
-            enr.ip6()
-                .map(|ip| {
-                    addrs(
-                        ip.into(),
-                        enr.tcp6().or_else(|| enr.tcp4()),
-                        port("quic6").or_else(|| port("quic")),
-                    )
-                })
-                .unwrap_or_default()
+            enr.ip6().map_or_else(Vec::new, |ip| {
+                addrs(
+                    ip.into(),
+                    enr.tcp6().or_else(|| enr.tcp4()),
+                    port("quic6").or_else(|| port("quic")),
+                )
+            })
         } else {
             ip4
         };

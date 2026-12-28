@@ -116,7 +116,10 @@ async fn cannon_locations_round_trip_as_proto_json() {
         serde_json::from_str::<serde_json::Value>(stored.get(1)).unwrap(),
         serde_json::json!({"backfillingCheckpointMarker": {"finalizedEpoch": "10", "backfillEpoch": "-1"}})
     );
-    assert_eq!(got.into_inner().location, Some(location));
+    let got = got.into_inner();
+    assert_eq!(got.location, Some(location));
+    let written: std::time::SystemTime = got.update_time.unwrap().try_into().unwrap();
+    assert!(written.elapsed().unwrap() < std::time::Duration::from_secs(60));
 }
 
 #[tokio::test]

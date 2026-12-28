@@ -49,10 +49,12 @@ const REQ_READ_RESPONSE: &str = "failed to read response";
 const REQ_INVALID_RESPONSE: &str = "received invalid response";
 const REQ_DECODE_RESPONSE: &str = "failed to decode response";
 
+type Gossipsub = gossipsub::Behaviour<gossipsub::IdentityTransform, gossipsub::WhitelistSubscriptionFilter>;
+
 #[derive(NetworkBehaviour)]
 struct Behaviour {
     /// Subscribes to nothing. Lighthouse bans a peer that doesn't speak gossipsub.
-    gossipsub: gossipsub::Behaviour,
+    gossipsub: Gossipsub,
     identify: identify::Behaviour,
     status: request_response::Behaviour<SszSnappy>,
     metadata: request_response::Behaviour<SszSnappy>,
@@ -123,13 +125,15 @@ pub(crate) struct Crawler {
     cooloff: Mutex<HashMap<PeerId, Instant>>,
 }
 
-fn gossipsub_behaviour() -> Result<gossipsub::Behaviour, Box<dyn std::error::Error + Send + Sync>> {
+fn gossipsub_behaviour() -> Result<Gossipsub, Box<dyn std::error::Error + Send + Sync>> {
     let config = gossipsub::ConfigBuilder::default()
         .validation_mode(gossipsub::ValidationMode::Anonymous)
         .build()?;
-    Ok(gossipsub::Behaviour::new(
+    // The empty whitelist ignores the topics a peer subscribes to.
+    Ok(gossipsub::Behaviour::new_with_subscription_filter(
         gossipsub::MessageAuthenticity::Anonymous,
         config,
+        gossipsub::WhitelistSubscriptionFilter::default(),
     )?)
 }
 
@@ -155,7 +159,8 @@ impl Crawler {
             .with_tcp(
                 tcp::Config::default().nodelay(true),
                 noise::Config::new,
-                yamux::Config::default,
+                // Teku and Lodestar refuse yamux over TCP.
+                (yamux::Config::default, libp2p_mplex::Config::new),
             )?
             .with_behaviour(|key| {
                 Ok(Behaviour {
@@ -691,34 +696,55 @@ pub(crate) mod tests {
         }
     }
 
+    /// The one multiplexer a peer offers.
+    #[derive(Clone, Copy)]
+    pub(crate) enum Muxer {
+        Yamux,
+        Mplex,
+    }
+
+    fn peer_behaviour(
+        key: &identity::Keypair,
+    ) -> Result<Behaviour, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Behaviour {
+            gossipsub: gossipsub_behaviour()?,
+            identify: identify::Behaviour::new(
+                identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                    .with_agent_version("Lighthouse/v8.0.0".to_string()),
+            ),
+            status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+            metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+            ping: rpc_behaviour(&[PING_V1]),
+            goodbye: rpc_behaviour(&[GOODBYE_V1]),
+        })
+    }
+
     /// Serves a peer on the crawler's network and returns its node record and a
     /// receiver of one release per status request the peer receives. The peer
     /// answers a request once its release fires, and disconnects a peer without
     /// gossipsub, as Lighthouse does.
     pub(crate) async fn held_peer(
         crawler: &Crawler,
+        muxer: Muxer,
     ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let keypair = identity::secp256k1::Keypair::generate();
         let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
-        let mut swarm = SwarmBuilder::with_existing_identity(keypair.into())
-            .with_tokio()
-            .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
-            .unwrap()
-            .with_behaviour(|key| {
-                Ok(Behaviour {
-                    gossipsub: gossipsub_behaviour()?,
-                    identify: identify::Behaviour::new(
-                        identify::Config::new("eth2/1.0.0".to_string(), key.public())
-                            .with_agent_version("Lighthouse/v8.0.0".to_string()),
-                    ),
-                    status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
-                    metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
-                    ping: rpc_behaviour(&[PING_V1]),
-                    goodbye: rpc_behaviour(&[GOODBYE_V1]),
-                })
-            })
-            .unwrap()
-            .build();
+        let builder = SwarmBuilder::with_existing_identity(keypair.into()).with_tokio();
+        let tcp = tcp::Config::default();
+        let mut swarm = match muxer {
+            Muxer::Yamux => builder
+                .with_tcp(tcp, noise::Config::new, yamux::Config::default)
+                .unwrap()
+                .with_behaviour(peer_behaviour)
+                .unwrap()
+                .build(),
+            Muxer::Mplex => builder
+                .with_tcp(tcp, noise::Config::new, libp2p_mplex::Config::new)
+                .unwrap()
+                .with_behaviour(peer_behaviour)
+                .unwrap()
+                .build(),
+        };
         swarm.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
         let port = loop {
             if let SwarmEvent::NewListenAddr { address, .. } = swarm.select_next_some().await

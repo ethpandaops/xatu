@@ -29,6 +29,7 @@ ethereum_ssz_derive.workspace = true
 futures.workspace = true
 hex.workspace = true
 libp2p.workspace = true
+libp2p-mplex.workspace = true
 parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true

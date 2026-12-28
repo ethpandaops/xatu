@@ -880,11 +880,15 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let output = Output::new(vec![recorder.clone()], "test".into());
         let before = oversized(typ, &deriver, "backfill");
-        let position = Position {
-            from: 10,
-            to: 19,
-            direction: Direction::Backfill,
-        };
+        let position = deriver.iterator.next().await.unwrap();
+        assert_eq!(
+            position,
+            Position {
+                from: 10,
+                to: 19,
+                direction: Direction::Backfill,
+            }
+        );
 
         let mut steps = 0;
         while deriver.step(&output, position).await.is_err() {

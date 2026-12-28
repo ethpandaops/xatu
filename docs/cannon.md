@@ -35,6 +35,12 @@ Flags:
 - [Ethereum consensus client](https://ethereum.org/en/developers/docs/nodes-and-clients/#consensus-clients) with exposed [http server](https://ethereum.github.io/beacon-APIs/).
 - Somewhere to keep each deriver's position: a [Server](./server.md) running with the [Coordinator](./server.md#coordinator) service enabled (`coordinator.type: grpc`, the default), or a ClickHouse database (`coordinator.type: clickhouse`).
 
+### Positions and chain IDs
+
+Networks can reuse a chain ID, so positions are kept per chain. A known public network is named by its chain ID, any other chain by its chain ID, genesis time and genesis validators root.
+
+Cannon used to name every chain by its chain ID alone. It carries such a position over the first time it runs, unless it was last written before the chain's genesis or is further than the chain had got by then. With `coordinator.type: grpc`, upgrade the server first: a Cannon that finds an old position waits until its server can say when it was written. Known public networks need nothing.
+
 ## Configuration
 
 Cannon requires a single `yaml` config file. An example file can be found [here](../example_cannon.yaml). Values can be read from environment variables with `${VAR}`, see [Environment variables in config files](../README.md#environment-variables-in-config-files).

@@ -5,6 +5,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use prometheus::{CounterVec, GaugeVec};
+use tokio::sync::OnceCell;
 use xatu_common::metrics;
 use xatu_proto::xatu::CannonType;
 
@@ -93,7 +94,8 @@ struct State {
 
 pub(crate) struct BackfillingCheckpoint {
     cannon_type: CannonType,
-    network_id: String,
+    chain_key: String,
+    adopted: OnceCell<()>,
     network_name: String,
     coordinator: Coordinator,
     beacon: Arc<BeaconNode>,
@@ -115,7 +117,8 @@ impl BackfillingCheckpoint {
     ) -> Self {
         Self {
             cannon_type,
-            network_id: beacon.network().id.to_string(),
+            chain_key: beacon.network().chain.key().to_string(),
+            adopted: OnceCell::new(),
             network_name: beacon.network_name().to_string(),
             coordinator,
             beacon,
@@ -218,7 +221,7 @@ impl BackfillingCheckpoint {
         };
         let location = self
             .coordinator
-            .get_cannon_location(self.cannon_type, &self.network_id)
+            .get_cannon_location(self.cannon_type, &self.chain_key)
             .await
             .context("failed to get cannon location")?;
         let Some(location) = location else {
@@ -245,12 +248,12 @@ impl BackfillingCheckpoint {
     async fn write_location(&self, epoch: u64, direction: Direction) -> Result<()> {
         let location = self
             .coordinator
-            .get_cannon_location(self.cannon_type, &self.network_id)
+            .get_cannon_location(self.cannon_type, &self.chain_key)
             .await
             .context("failed to get cannon location")?;
         let location = match location {
             Some(l) => l,
-            None => location::new_location(self.cannon_type, &self.network_id, epoch, epoch as i64)
+            None => location::new_location(self.cannon_type, &self.chain_key, epoch, epoch as i64)
                 .context("failed to create fresh location from epoch number")?,
         };
         let mut marker = location::marker(&location).context("failed to get marker from location")?;
@@ -260,7 +263,7 @@ impl BackfillingCheckpoint {
         }
         let new = location::new_location(
             self.cannon_type,
-            &self.network_id,
+            &self.chain_key,
             marker.finalized_epoch,
             marker.backfill_epoch,
         )?;
@@ -285,7 +288,24 @@ impl BackfillingCheckpoint {
         Ok(())
     }
 
+    async fn adopt_shared_location(&self) -> Result<()> {
+        self.adopted
+            .get_or_try_init(|| {
+                self.coordinator.adopt_shared_location(
+                    self.cannon_type,
+                    &self.beacon.network().chain,
+                    |location, written| {
+                        Ok(location::marker(location)?.finalized_epoch <= self.beacon.epoch_at(written)?)
+                    },
+                )
+            })
+            .await
+            .context("failed to carry over the location stored under the chain ID")?;
+        Ok(())
+    }
+
     pub(crate) async fn next(&self) -> Result<Position> {
+        self.adopt_shared_location().await?;
         self.record_written_step().await?;
         loop {
             let checkpoint = self
@@ -303,7 +323,7 @@ impl BackfillingCheckpoint {
 
             let location = self
                 .coordinator
-                .get_cannon_location(self.cannon_type, &self.network_id)
+                .get_cannon_location(self.cannon_type, &self.chain_key)
                 .await
                 .context("failed to get cannon location")?;
 
@@ -466,8 +486,131 @@ fn backfill_look_aheads(next: u64, target: u64, count: u64) -> Vec<u64> {
 mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
+    use std::time::SystemTime;
+
+    use types::Hash256;
+    use xatu_proto::xatu::CannonLocation;
+
     use super::*;
-    use crate::execution::iterator::tests::{Store, beacon_at, coordinator};
+    use crate::execution::iterator::tests::{Store, beacon_at, beacon_since, coordinator, unix};
+
+    const TYPE: CannonType = CannonType::BeaconApiEthV1BeaconStateFinalityCheckpoint;
+    const HOUR: Duration = Duration::from_secs(3600);
+    const CHAIN_ID: &str = "7";
+
+    struct Chain {
+        genesis: SystemTime,
+        validators_root: Hash256,
+    }
+
+    impl Chain {
+        fn key(&self) -> String {
+            format!("{CHAIN_ID}-{}-{:?}", unix(self.genesis), self.validators_root)
+        }
+
+        async fn cannon(&self, store: &Store, finalized_epoch: u64) -> BackfillingCheckpoint {
+            let beacon = beacon_since(
+                unix(self.genesis),
+                self.validators_root,
+                Arc::new(AtomicU64::new(finalized_epoch)),
+                Arc::new(AtomicU64::new(0)),
+            )
+            .await;
+            let iterator = BackfillingCheckpoint::new(
+                TYPE,
+                coordinator(store).await,
+                beacon,
+                0,
+                IteratorConfig::default(),
+            );
+            iterator.start("phase0").unwrap();
+            iterator
+        }
+    }
+
+    fn at_epoch(key: &str, epoch: u64) -> CannonLocation {
+        location::new_location(TYPE, key, epoch, epoch as i64).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_chain_that_reuses_a_chain_id_starts_at_its_own_genesis() {
+        let now = SystemTime::now();
+        let validators_root = Hash256::repeat_byte(0x22);
+        let chain = Chain {
+            genesis: now - HOUR / 6,
+            validators_root,
+        };
+        let earlier_launch = Chain {
+            genesis: now - 5 * HOUR,
+            validators_root,
+        };
+        for (case, key, epoch, written) in [
+            ("a chain that stopped", CHAIN_ID, 8, now - 2 * HOUR),
+            ("an older chain that still runs", CHAIN_ID, 40, now),
+            (
+                "an earlier launch with the same keys",
+                &earlier_launch.key(),
+                8,
+                now,
+            ),
+        ] {
+            let other = at_epoch(key, epoch);
+            let store = Store::written_at(Some(other.clone()), written);
+            let cannon = chain.cannon(&store, 0).await;
+
+            let position = cannon.next().await.unwrap();
+            cannon
+                .update_location(position.next, position.direction)
+                .await
+                .unwrap();
+
+            assert_eq!(position.epochs, [0], "after {case}");
+            assert_eq!(
+                store.get(&chain.key()),
+                Some(at_epoch(&chain.key(), 0)),
+                "after {case}"
+            );
+            assert_eq!(store.get(key), Some(other), "changed the position of {case}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_position_stored_under_the_chain_id_is_resumed_once() {
+        let chain = Chain {
+            genesis: SystemTime::now() - 24 * HOUR,
+            validators_root: Hash256::repeat_byte(0x22),
+        };
+        let store = Store::new(Some(at_epoch(CHAIN_ID, 100)));
+
+        let upgraded = chain.cannon(&store, 110).await;
+        assert_eq!(upgraded.next().await.unwrap().next, 101);
+        upgraded.update_location(101, Direction::Head).await.unwrap();
+
+        // A Cannon from before the upgrade still runs and moves the shared position on.
+        store.put(at_epoch(CHAIN_ID, 105), SystemTime::now());
+        assert_eq!(upgraded.next().await.unwrap().next, 102);
+        let restarted = chain.cannon(&store, 110).await;
+        assert_eq!(restarted.next().await.unwrap().next, 102);
+        assert_eq!(store.get(CHAIN_ID), Some(at_epoch(CHAIN_ID, 105)));
+    }
+
+    #[tokio::test]
+    async fn a_position_of_unknown_age_waits_for_a_coordinator_that_dates_it() {
+        let chain = Chain {
+            genesis: SystemTime::now() - 24 * HOUR,
+            validators_root: Hash256::repeat_byte(0x22),
+        };
+        let store = Store::new(Some(at_epoch(CHAIN_ID, 100))).without_update_time();
+        let error = chain.cannon(&store, 110).await.next().await.unwrap_err();
+        assert!(
+            format!("{error:#}").contains("upgrade the Xatu server"),
+            "{error:#}"
+        );
+        assert_eq!(store.get(&chain.key()), None);
+
+        let empty = Store::new(None).without_update_time();
+        assert_eq!(chain.cannon(&empty, 110).await.next().await.unwrap().next, 110);
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_genesis_start_collects_every_epoch_before_the_first_finality() {

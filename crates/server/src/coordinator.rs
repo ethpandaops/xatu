@@ -697,13 +697,14 @@ impl Coordinator for CoordinatorService {
                 .get_cannon_location(&req.network_id, &typ)
                 .await
                 .map_err(|e| internal("failed to get cannon location from db", e))?;
-            let Some(value) = value else {
-                return Ok(GetCannonLocationResponse { location: None });
+            let Some((value, update_time)) = value else {
+                return Ok(GetCannonLocationResponse::default());
             };
             let location = location_from::<CannonLocation>(&[("networkId", &req.network_id)], &typ, &value)
                 .map_err(|e| internal("failed to unmarshal cannon location", e))?;
             Ok(GetCannonLocationResponse {
                 location: Some(location),
+                update_time: Some(update_time.into()),
             })
         })
         .await

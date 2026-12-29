@@ -37,6 +37,7 @@ use crate::{
     disc::{DiscV4, DiscV5, Found},
     events::EventBuilder,
     metrics::METRICS,
+    records::on_other_fork,
     status::{STALE_INTERVAL, Status},
 };
 
@@ -143,6 +144,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         found_rx,
         coordinator.clone(),
         seen,
+        kind.fork_id_hashes().to_vec(),
         cancel.clone(),
     )));
     let v4 = Arc::new(DiscV4::new());
@@ -178,7 +180,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         consensus_handler(coordinator.clone(), sinks.clone(), suppressors, builder),
         cancel.clone(),
     ));
-    start_crons(&status, &coordinator, &cancel);
+    start_crons(&status, &coordinator, kind.fork_id_hashes().to_vec(), &cancel);
 
     for sink in &sinks {
         tracing::info!(r#type = sink.sink_type(), name = sink.name(), "Starting sink");
@@ -401,6 +403,7 @@ async fn handle_node_records(
     mut rx: mpsc::Receiver<Found>,
     coordinator: Arc<Client>,
     seen: SeenRecords,
+    fork_id_hashes: Vec<String>,
     cancel: CancellationToken,
 ) {
     let mut purge = tokio::time::interval(CACHE_METRICS_INTERVAL);
@@ -410,7 +413,9 @@ async fn handle_node_records(
             () = cancel.cancelled() => {
                 rx.close();
                 while let Some(found) = rx.recv().await {
-                    handle_node_record(found, &coordinator, &seen).await;
+                    if !on_other_fork(&found.0, &fork_id_hashes) {
+                        handle_node_record(found, &coordinator, &seen).await;
+                    }
                 }
                 return;
             }
@@ -426,7 +431,9 @@ async fn handle_node_records(
             }
             found = rx.recv() => {
                 let Some(found) = found else { return };
-                handle_node_record(found, &coordinator, &seen).await;
+                if !on_other_fork(&found.0, &fork_id_hashes) {
+                    handle_node_record(found, &coordinator, &seen).await;
+                }
             }
         }
     }
@@ -566,7 +573,12 @@ fn consensus_handler(
     })
 }
 
-fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &CancellationToken) {
+fn start_crons(
+    status: &Arc<Status>,
+    coordinator: &Arc<Client>,
+    fork_id_hashes: Vec<String>,
+    cancel: &CancellationToken,
+) {
     let (s, c, stop) = (status.clone(), coordinator.clone(), cancel.clone());
     tokio::spawn(xatu_common::logging::in_task_context(async move {
         let mut tick = tokio::time::interval(STALE_INTERVAL);
@@ -578,7 +590,8 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
             let active = s.active_execution();
             let free = i64::from(c.execution_slots()) - active;
             let list = c.list_stale_execution(i32::try_from(free).unwrap_or_default());
-            refill_stale("Execution", active, free > 0, list, |r| {
+            refill_stale("Execution", active, free > 0, list, |mut r| {
+                r.retain(|record| !on_other_fork(record, &fork_id_hashes));
                 s.add_execution_node_records(r);
             })
             .await;
@@ -844,7 +857,7 @@ mod tests {
             cancel.clone(),
         ));
 
-        start_crons(&status, &coordinator, &cancel);
+        start_crons(&status, &coordinator, Vec::new(), &cancel);
         sleep(STALE_INTERVAL * 2 + Duration::from_secs(1)).await;
         cancel.cancel();
 

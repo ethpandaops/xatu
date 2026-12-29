@@ -12172,6 +12172,7 @@ dependencies = [
  "alloy-rlp",
  "serde",
  "serde_json",
+ "sha3 0.11.0",
  "thiserror 2.0.21",
 ]
 

@@ -169,11 +169,8 @@ async fn run_v5(
     restart: Duration,
 ) -> Result<()> {
     let key = CombinedKey::generate_secp256k1();
-    let enr = Enr::builder()
-        .ip4(Ipv4Addr::UNSPECIFIED)
-        .tcp4(0)
-        .build(&key)
-        .map_err(|e| anyhow!("building local enr: {e}"))?;
+    let socket = Arc::new(UdpSocket::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0))).await?);
+    let enr = local_v5_enr(&socket, &key)?;
     let local = enr.node_id();
     let scope = v5_scope(&boot);
     let table_filter: fn(&Enr) -> bool = match scope {
@@ -181,10 +178,13 @@ async fn run_v5(
         Scope::Lan => |enr| relayed_enr(Scope::Lan, enr),
         Scope::Loopback => |enr| relayed_enr(Scope::Loopback, enr),
     };
-    let config = ConfigBuilder::new(ListenConfig::from_ip(Ipv4Addr::UNSPECIFIED.into(), 0))
-        .table_filter(table_filter)
-        .executor(Box::new(InTaskContext))
-        .build();
+    let config = ConfigBuilder::new(ListenConfig::FromSockets {
+        ipv4: Some(socket),
+        ipv6: None,
+    })
+    .table_filter(table_filter)
+    .executor(Box::new(InTaskContext))
+    .build();
     let mut disc = Discv5::new(enr, key, config).map_err(|e| anyhow!(e))?;
     disc.start().await.map_err(|e| anyhow!("{e:?}"))?;
     tracing::info!(ENR = %disc.local_enr().to_base64(), module = crate::MODULE_DISC, "Started discovery v5");
@@ -243,6 +243,15 @@ async fn run_v5(
         disc.shutdown();
     }
     Ok(())
+}
+
+fn local_v5_enr(socket: &UdpSocket, key: &CombinedKey) -> Result<Enr> {
+    Enr::builder()
+        .ip4(Ipv4Addr::UNSPECIFIED)
+        .udp4(socket.local_addr()?.port())
+        .tcp4(0)
+        .build(key)
+        .map_err(|e| anyhow!("building local enr: {e}"))
 }
 
 async fn run_v4(
@@ -366,5 +375,25 @@ async fn receive_v4(
             }
         }
         ingress.handle_packet(data, src).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::SocketAddrV4;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn local_v5_enr_advertises_the_bound_udp_port() {
+        let socket = UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+            .await
+            .unwrap();
+        let port = socket.local_addr().unwrap().port();
+        let enr = local_v5_enr(&socket, &CombinedKey::generate_secp256k1()).unwrap();
+        assert_eq!(
+            enr.udp4_socket(),
+            Some(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port))
+        );
     }
 }

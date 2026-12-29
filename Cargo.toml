@@ -125,7 +125,8 @@ reth-eth-wire = { git = "https://github.com/paradigmxyz/reth", tag = "v2.11.0" }
 reth-ecies = { git = "https://github.com/paradigmxyz/reth", tag = "v2.11.0" }
 reth-network-peers = { git = "https://github.com/paradigmxyz/reth", tag = "v2.11.0", features = ["secp256k1"] }
 reth-discv4 = { git = "https://github.com/paradigmxyz/reth", tag = "v2.11.0" }
-libp2p = { version = "0.57", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "identify", "request-response", "secp256k1", "macros"] }
+libp2p = { version = "0.57", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "gossipsub", "identify", "request-response", "secp256k1", "macros"] }
+libp2p-mplex = "0.44"
 alloy-consensus = { version = "2.7", features = ["secp256k1"] }
 alloy-eips = "2.7"
 alloy-primitives = "1.7"

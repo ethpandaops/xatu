@@ -14,7 +14,7 @@ use discv5::Enr;
 use enr::EnrPublicKey;
 use futures::StreamExt;
 use libp2p::{
-    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, identify, identity, noise,
+    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, gossipsub, identify, identity, noise,
     request_response::{self, OutboundRequestId, ProtocolSupport},
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
@@ -44,14 +44,17 @@ const MODULE: &str = "consensus_crawler";
 const ERR_TOO_SOON: &str = "too soon";
 const ERR_IDENTIFY_TIMEOUT: &str = "identify protocol timeout";
 const ERR_REQUEST_STATUS: &str = "failed to request status";
-const ERR_REQUEST_METADATA: &str = "failed to request metadata";
 const REQ_CREATE_STREAM: &str = "failed to create stream";
 const REQ_READ_RESPONSE: &str = "failed to read response";
 const REQ_INVALID_RESPONSE: &str = "received invalid response";
 const REQ_DECODE_RESPONSE: &str = "failed to decode response";
 
+type Gossipsub = gossipsub::Behaviour<gossipsub::IdentityTransform, gossipsub::WhitelistSubscriptionFilter>;
+
 #[derive(NetworkBehaviour)]
 struct Behaviour {
+    /// Subscribes to nothing. Lighthouse bans a peer that doesn't speak gossipsub.
+    gossipsub: Gossipsub,
     identify: identify::Behaviour,
     status: request_response::Behaviour<SszSnappy>,
     metadata: request_response::Behaviour<SszSnappy>,
@@ -62,7 +65,6 @@ struct Behaviour {
 #[derive(Clone, Copy)]
 enum Rpc {
     Status,
-    Metadata,
     Goodbye,
 }
 
@@ -123,6 +125,18 @@ pub(crate) struct Crawler {
     cooloff: Mutex<HashMap<PeerId, Instant>>,
 }
 
+fn gossipsub_behaviour() -> Result<Gossipsub, Box<dyn std::error::Error + Send + Sync>> {
+    let config = gossipsub::ConfigBuilder::default()
+        .validation_mode(gossipsub::ValidationMode::Anonymous)
+        .build()?;
+    // The empty whitelist ignores the topics a peer subscribes to.
+    Ok(gossipsub::Behaviour::new_with_subscription_filter(
+        gossipsub::MessageAuthenticity::Anonymous,
+        config,
+        gossipsub::WhitelistSubscriptionFilter::default(),
+    )?)
+}
+
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
     request_response::Behaviour::new(
         protocols
@@ -145,17 +159,21 @@ impl Crawler {
             .with_tcp(
                 tcp::Config::default().nodelay(true),
                 noise::Config::new,
-                yamux::Config::default,
+                // Teku and Lodestar refuse yamux over TCP.
+                (yamux::Config::default, libp2p_mplex::Config::new),
             )?
-            .with_behaviour(|key| Behaviour {
-                identify: identify::Behaviour::new(
-                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
-                        .with_agent_version(user_agent),
-                ),
-                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
-                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
-                ping: rpc_behaviour(&[PING_V1]),
-                goodbye: rpc_behaviour(&[GOODBYE_V1]),
+            .with_behaviour(|key| {
+                Ok(Behaviour {
+                    gossipsub: gossipsub_behaviour()?,
+                    identify: identify::Behaviour::new(
+                        identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                            .with_agent_version(user_agent),
+                    ),
+                    status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+                    metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+                    ping: rpc_behaviour(&[PING_V1]),
+                    goodbye: rpc_behaviour(&[GOODBYE_V1]),
+                })
             })?
             .with_swarm_config(|_| {
                 libp2p::swarm::Config::with_executor(|connection| {
@@ -390,15 +408,6 @@ impl Crawler {
                 hex::encode(theirs.fork_digest)
             )));
         }
-        self.request_counted(
-            target.peer,
-            Rpc::Metadata,
-            identity.pick(METADATA_V3, METADATA_V2),
-            Vec::new(),
-        )
-        .await
-        .map_err(|()| Failure::retry(ERR_REQUEST_METADATA))?;
-
         let chain = &self.beacon.chain;
         Ok(ConsensusNodeStatus {
             node_record: record.to_string(),
@@ -532,7 +541,6 @@ fn on_command(swarm: &mut Swarm<Behaviour>, st: &mut State, cmd: Command) {
             let b = swarm.behaviour_mut();
             let id = match rpc {
                 Rpc::Status => b.status.send_request(&peer, payload),
-                Rpc::Metadata => b.metadata.send_request(&peer, payload),
                 Rpc::Goodbye => b.goodbye.send_request(&peer, payload),
             };
             st.requests.insert(id, reply);
@@ -678,41 +686,65 @@ pub(crate) mod tests {
 
     fn held(
         requests: &mpsc::UnboundedSender<oneshot::Sender<()>>,
-        rpc: Rpc,
         channel: Channel,
-    ) -> impl Future<Output = (Rpc, Channel)> {
+    ) -> impl Future<Output = Channel> {
         let (release, released) = oneshot::channel();
         let _ = requests.send(release);
         async move {
             let _ = released.await;
-            (rpc, channel)
+            channel
         }
     }
 
+    /// The one multiplexer a peer offers.
+    #[derive(Clone, Copy)]
+    pub(crate) enum Muxer {
+        Yamux,
+        Mplex,
+    }
+
+    fn peer_behaviour(
+        key: &identity::Keypair,
+    ) -> Result<Behaviour, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Behaviour {
+            gossipsub: gossipsub_behaviour()?,
+            identify: identify::Behaviour::new(
+                identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                    .with_agent_version("Lighthouse/v8.0.0".to_string()),
+            ),
+            status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+            metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+            ping: rpc_behaviour(&[PING_V1]),
+            goodbye: rpc_behaviour(&[GOODBYE_V1]),
+        })
+    }
+
     /// Serves a peer on the crawler's network and returns its node record and a
-    /// receiver of one release per status or metadata request the peer
-    /// receives, in order. The peer answers a request once its release fires.
+    /// receiver of one release per status request the peer receives. The peer
+    /// answers a request once its release fires, and disconnects a peer without
+    /// gossipsub, as Lighthouse does.
     pub(crate) async fn held_peer(
         crawler: &Crawler,
+        muxer: Muxer,
     ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let keypair = identity::secp256k1::Keypair::generate();
         let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
-        let mut swarm = SwarmBuilder::with_existing_identity(keypair.into())
-            .with_tokio()
-            .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
-            .unwrap()
-            .with_behaviour(|key| Behaviour {
-                identify: identify::Behaviour::new(
-                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
-                        .with_agent_version("Lighthouse/v8.0.0".to_string()),
-                ),
-                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
-                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
-                ping: rpc_behaviour(&[PING_V1]),
-                goodbye: rpc_behaviour(&[GOODBYE_V1]),
-            })
-            .unwrap()
-            .build();
+        let builder = SwarmBuilder::with_existing_identity(keypair.into()).with_tokio();
+        let tcp = tcp::Config::default();
+        let mut swarm = match muxer {
+            Muxer::Yamux => builder
+                .with_tcp(tcp, noise::Config::new, yamux::Config::default)
+                .unwrap()
+                .with_behaviour(peer_behaviour)
+                .unwrap()
+                .build(),
+            Muxer::Mplex => builder
+                .with_tcp(tcp, noise::Config::new, libp2p_mplex::Config::new)
+                .unwrap()
+                .with_behaviour(peer_behaviour)
+                .unwrap()
+                .build(),
+        };
         swarm.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
         let port = loop {
             if let SwarmEvent::NewListenAddr { address, .. } = swarm.select_next_some().await
@@ -744,21 +776,19 @@ pub(crate) mod tests {
                         SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::Message {
                             message: request_response::Message::Request { channel, .. },
                             ..
-                        })) => pending.push(held(&requests, Rpc::Status, channel)),
-                        SwarmEvent::Behaviour(BehaviourEvent::Metadata(request_response::Event::Message {
-                            message: request_response::Message::Request { channel, .. },
-                            ..
-                        })) => pending.push(held(&requests, Rpc::Metadata, channel)),
+                        })) => pending.push(held(&requests, channel)),
+                        SwarmEvent::Behaviour(BehaviourEvent::Gossipsub(
+                            gossipsub::Event::GossipsubNotSupported { peer_id },
+                        )) => {
+                            let _ = swarm.disconnect_peer_id(peer_id);
+                        }
                         _ => {}
                     },
-                    Some((rpc, channel)) = pending.next(), if !pending.is_empty() => {
-                        let b = swarm.behaviour_mut();
-                        let _ = match rpc {
-                            Rpc::Status => b.status.send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone())),
-                            Rpc::Metadata | Rpc::Goodbye => b
-                                .metadata
-                                .send_response(channel, (StreamProtocol::new(METADATA_V2), metadata_ssz())),
-                        };
+                    Some(channel) = pending.next(), if !pending.is_empty() => {
+                        let _ = swarm
+                            .behaviour_mut()
+                            .status
+                            .send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone()));
                     }
                 }
             }

@@ -5,11 +5,11 @@ use xatu_common::output::{self, Event, Sink};
 use xatu_proto::xatu::{
     BackfillingCheckpointMarker, CannonLocation, CannonLocationEthV2BeaconBlock, CannonType,
     CoordinateConsensusNodeRecordsRequest, CoordinateExecutionNodeRecordsRequest, CoordinatedNodeRecord,
-    CreateNodeRecordsRequest, GetCannonLocationRequest, GetRelayMonitorLocationRequest,
-    ListStalledConsensusNodeRecordsRequest, RelayMonitorLocation, RelayMonitorLocationPayloadDelivered,
-    RelayMonitorSlotMarker, RelayMonitorType, UpsertCannonLocationRequest, UpsertRelayMonitorLocationRequest,
-    cannon_location, coordinator_client::CoordinatorClient, coordinator_server::Coordinator,
-    relay_monitor_location,
+    CreateExecutionNodeRecordStatusRequest, CreateNodeRecordsRequest, ExecutionNodeStatus,
+    GetCannonLocationRequest, GetRelayMonitorLocationRequest, ListStalledConsensusNodeRecordsRequest,
+    RelayMonitorLocation, RelayMonitorLocationPayloadDelivered, RelayMonitorSlotMarker, RelayMonitorType,
+    UpsertCannonLocationRequest, UpsertRelayMonitorLocationRequest, cannon_location,
+    coordinator_client::CoordinatorClient, coordinator_server::Coordinator, relay_monitor_location,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService, NodeRecordConfig},
@@ -481,6 +481,97 @@ async fn coordinate_execution_releases_failing_records_and_hands_out_the_freshes
         .unwrap();
 
     assert_eq!(res.into_inner().node_records, vec![connected, new, fresh]);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_execution_hands_out_records_to_a_client_whose_seed_peer_is_not_stored() {
+    let db = Database::new().await.unwrap();
+    let client = db.client().unwrap();
+    let [held, available] = ["held", "available"].map(|n| format!("enr:-coordinate-seed-{n}"));
+    let records: Vec<NodeRecord> = [&held, &available]
+        .iter()
+        .map(|enr| NodeRecord {
+            enr: (*enr).clone(),
+            id: Some("v4".into()),
+            ..NodeRecord::default()
+        })
+        .collect();
+    client.insert_node_records(&records).await.unwrap();
+    client
+        .insert_node_record_execution(&ExecutionStatus {
+            enr: available.clone(),
+            network_id: "7703".into(),
+            ..ExecutionStatus::default()
+        })
+        .await
+        .unwrap();
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+    let reported = |enr: &str| CoordinatedNodeRecord {
+        node_record: enr.into(),
+        connected: true,
+        connection_attempts: 1,
+    };
+
+    let res = service
+        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
+            node_records: vec![reported("enode://seed@192.0.2.1:30303"), reported(&held)],
+            limit: 3,
+            network_ids: vec![7703],
+            client_id: "coordinate-seed".into(),
+            ..CoordinateExecutionNodeRecordsRequest::default()
+        }))
+        .await
+        .unwrap();
+    let active: Vec<String> = db
+        .admin
+        .query("SELECT enr FROM node_record_activity ORDER BY enr", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+
+    assert!(res.into_inner().node_records.contains(&available));
+    assert_eq!(active, [available, held]);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn an_execution_status_is_stored_only_for_a_known_record() {
+    let db = Database::new().await.unwrap();
+    let client = db.client().unwrap();
+    let known = "enr:-status-known".to_string();
+    client
+        .insert_node_records(&[NodeRecord {
+            enr: known.clone(),
+            id: Some("v4".into()),
+            ..NodeRecord::default()
+        }])
+        .await
+        .unwrap();
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+
+    for enr in [&known, "enode://seed@192.0.2.1:30303"] {
+        service
+            .create_execution_node_record_status(Request::new(CreateExecutionNodeRecordStatusRequest {
+                status: Some(ExecutionNodeStatus {
+                    node_record: enr.into(),
+                    network_id: 7703,
+                    ..ExecutionNodeStatus::default()
+                }),
+            }))
+            .await
+            .unwrap();
+    }
+
+    let stored = db
+        .admin
+        .query("SELECT enr, network_id FROM node_record_execution", &[])
+        .await
+        .unwrap();
+    let stored: Vec<(String, String)> = stored.iter().map(|r| (r.get(0), r.get(1))).collect();
+    assert_eq!(stored, [(known, "7703".to_string())]);
 }
 
 #[tokio::test]

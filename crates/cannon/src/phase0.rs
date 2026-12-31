@@ -52,8 +52,13 @@ pub(crate) fn epoch_rewards(state: &mut BeaconState<E>, spec: &ChainSpec) -> Res
         .validators()
         .iter()
         .enumerate()
-        .filter(|(_, v)| v.slashed)
-        .map(|(i, v)| (i as u64, v.effective_balance / spec.whistleblower_reward_quotient))
+        .filter(|(_, v)| v.slashed())
+        .map(|(i, v)| {
+            (
+                i as u64,
+                v.effective_balance() / spec.whistleblower_reward_quotient,
+            )
+        })
         .collect();
     let mut out = EpochRewards {
         state_epoch: current,

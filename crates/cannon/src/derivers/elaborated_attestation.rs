@@ -2,6 +2,7 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::{Context, Result, anyhow, bail};
 use types::AttestationRef;
+use xatu_ethereum::beacon_block::bls_signature;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -170,7 +171,7 @@ impl Deriver {
             let slot = data.slot.as_u64();
             let epoch = slot / spe;
             let target = data.target.epoch.as_u64();
-            let signature = attestation.signature().map_or_default(ssz_hex);
+            let signature = bls_signature(&attestation.signature());
             let (payload_present, committee_bits, signature_count) = match attestation {
                 AttestationRef::Base(_) => (None, String::new(), None),
                 AttestationRef::Electra(a) => (None, ssz_hex(&a.committee_bits), None),

@@ -20,8 +20,9 @@ use types::{
     Checkpoint, ConsolidationRequest, DepositRequest, Epoch, EthSpec, ExecutionBlockHash,
     ExecutionPayloadBid, ExecutionPayloadGloas, Fork, Graffiti, Hash256, HistoricalSummary,
     ParticipationFlags, PayloadAttestation, PendingConsolidation, PendingDeposit, PendingPartialWithdrawal,
-    ProposerSlashing, SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedVoluntaryExit, Slot,
-    SyncAggregate, SyncCommittee, Validator, ValidatorPqRegistrationRequest, Withdrawal, WithdrawalRequest,
+    ProposerSlashingBase, SignedBlsToExecutionChange, SignedExecutionPayloadBidBase, SignedVoluntaryExit,
+    Slot, SyncAggregate, SyncCommittee, Validator, ValidatorPqRegistrationRequest, Withdrawal,
+    WithdrawalRequest,
 };
 
 /// A validator's registered PQ material in the beacon state.
@@ -72,14 +73,14 @@ pub struct ExecutionRequests<E: EthSpec> {
 pub struct BeaconBlockBody<E: EthSpec> {
     pub randao_reveal: Signature,
     pub graffiti: Graffiti,
-    pub proposer_slashings: ProgressiveVariableList<ProposerSlashing, E::MaxProposerSlashings>,
+    pub proposer_slashings: ProgressiveVariableList<ProposerSlashingBase, E::MaxProposerSlashings>,
     pub attester_slashings: ProgressiveVariableList<AttesterSlashingGloas<E>, E::MaxAttesterSlashingsElectra>,
     pub attestations: ProgressiveVariableList<AttestationGloas<E>, E::MaxAttestationsElectra>,
     pub voluntary_exits: ProgressiveVariableList<SignedVoluntaryExit, E::MaxVoluntaryExits>,
     pub sync_aggregate: SyncAggregate<E>,
     pub bls_to_execution_changes:
         ProgressiveVariableList<SignedBlsToExecutionChange, E::MaxBlsToExecutionChanges>,
-    pub signed_execution_payload_bid: SignedExecutionPayloadBid<E>,
+    pub signed_execution_payload_bid: SignedExecutionPayloadBidBase<E>,
     pub payload_attestations: ProgressiveVariableList<PayloadAttestation<E>, E::MaxPayloadAttestations>,
     pub parent_execution_requests: ExecutionRequests<E>,
 }

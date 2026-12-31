@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, anyhow};
 use eth2::{
     BeaconNodeHttpClient,
-    types::{BlockId, BlockSignatureBytes},
+    types::{BlockId, SignedBeaconBlockHeader},
 };
 use types::Slot;
 use xatu_ethereum::beacon::error;
@@ -85,9 +85,9 @@ pub(super) fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::Can
                 .with_context(|| format!("failed to fetch block header at slot {slot}"))?;
             Ok(header.map(|h| blockarchive::BlockId {
                 root: h.data.root,
-                signature: match h.data.header.signature {
-                    BlockSignatureBytes::Bls(s) => s.serialize().to_vec(),
-                    BlockSignatureBytes::Xmss(s) => s.as_bytes().to_vec(),
+                signature: match h.data.header {
+                    SignedBeaconBlockHeader::Base(h) => h.signature.serialize().to_vec(),
+                    SignedBeaconBlockHeader::Izar(h) => h.signature.as_bytes().to_vec(),
                 },
             }))
         })

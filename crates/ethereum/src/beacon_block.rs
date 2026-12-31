@@ -3,16 +3,15 @@
 use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
-    Address, AttestationRef, AttesterSlashingRef, BeaconBlockBodyAltair, BeaconBlockBodyBase,
-    BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
-    BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockBodyIzar, BeaconBlockRef, BuilderDepositRequest,
-    BuilderExitRequest, BuilderPqRegistrationRequest, ConsolidationRequest, Deposit, DepositRequest,
-    Eth1Data, EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ExecutionRequestsElectra,
+    Address, AttestationRef, AttestationSignatureRef, AttesterSlashingRef, BeaconBlockBodyAltair,
+    BeaconBlockBodyBase, BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb,
+    BeaconBlockBodyElectra, BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockBodyIzar, BeaconBlockRef,
+    BuilderDepositRequest, BuilderExitRequest, BuilderPqRegistrationRequest, ConsolidationRequest, Deposit,
+    DepositRequest, Eth1Data, EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ExecutionRequestsElectra,
     ExecutionRequestsGloas, ExecutionRequestsIzar, Hash256, IndexedAttestationIzar, IndexedAttestationRef,
     KzgCommitment, PayloadAttestation, PayloadAttestationData, SignedBeaconBlockHeaderIzar,
-    SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedExecutionPayloadBidIzar,
+    SignedBlsToExecutionChange, SignedExecutionPayloadBidBase, SignedExecutionPayloadBidIzar,
     SignedVoluntaryExit, SyncAggregate, ValidatorPqRegistrationRequest, Withdrawal, WithdrawalRequest,
-    XmssSignature,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -61,13 +60,20 @@ fn att_data(d: &types::AttestationData) -> Option<ev1::AttestationData> {
     })
 }
 
+/// An attestation's BLS signature as hex. PQ attestations have one XMSS signature per attester instead
+/// and give an empty string.
+pub fn bls_signature<E: EthSpec>(signature: &AttestationSignatureRef<'_, E>) -> String {
+    match signature {
+        AttestationSignatureRef::Bls(s) => hex0x(&s.serialize()),
+        AttestationSignatureRef::Xmss(_) => String::new(),
+    }
+}
+
 fn indexed<E: EthSpec>(a: IndexedAttestationRef<'_, E>) -> ev1::IndexedAttestation {
     ev1::IndexedAttestation {
         attesting_indices: a.attesting_indices_iter().copied().collect(),
         data: att_data(a.data()),
-        signature: a
-            .signature()
-            .map_or_else(|_| String::new(), |s| hex0x(&s.serialize())),
+        signature: bls_signature(&a.signature()),
     }
 }
 
@@ -97,9 +103,7 @@ fn attestations<'a, E: EthSpec>(
     list.map(Into::into)
         .map(|a| ev1::Attestation {
             aggregation_bits: hex0x(&aggregation_bits(a)),
-            signature: a
-                .signature()
-                .map_or_else(|_| String::new(), |s| hex0x(&s.serialize())),
+            signature: bls_signature(&a.signature()),
             data: att_data(a.data()),
         })
         .collect()
@@ -259,7 +263,7 @@ pub fn validator_pq_registration(
     ev1::HezeValidatorPqRegistrationRequest {
         source_address: sv(checksum(&r.source_address)),
         validator_pubkey: sv(hex0x(&r.validator_pubkey.serialize())),
-        pq_data: sv(hex0x(&r.pq_data)),
+        pq_data: sv(hex0x(r.pq_data.as_slice())),
     }
 }
 
@@ -291,7 +295,7 @@ pub fn builder_exit(e: &BuilderExitRequest) -> ev1::GloasBuilderExitRequest {
 }
 
 /// A Gloas signed execution payload bid.
-pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBid<E>) -> ev1::SignedExecutionPayloadBid {
+pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBidBase<E>) -> ev1::SignedExecutionPayloadBid {
     bid(&b.message, hex0x(&b.signature.serialize()))
 }
 
@@ -520,8 +524,8 @@ fn pq_indexed<E: EthSpec>(a: &IndexedAttestationIzar<E>) -> Option<ev2::IndexedA
     })
 }
 
-fn xmss_signatures(signatures: &[XmssSignature]) -> Vec<String> {
-    signatures.iter().map(|s| hex0x(s.as_bytes())).collect()
+fn xmss_signatures(signatures: &[impl AsRef<[u8]>]) -> Vec<String> {
+    signatures.iter().map(|s| hex0x(s.as_ref())).collect()
 }
 
 /// PQ execution requests: the Gloas requests plus the PQ registrations. PQ has no preregistrations
@@ -543,7 +547,8 @@ pub fn pq_execution_requests<E: EthSpec>(r: &ExecutionRequestsIzar<E>) -> ev2::E
 }
 
 /// The requests of a PQ execution payload envelope that the Electra execution requests message
-/// carries: the Gloas requests and the PQ registrations.
+/// carries: the Gloas requests and the PQ registrations. It has no fields for the EIP-8394 validator
+/// and builder deposits.
 pub fn pq_envelope_execution_requests<E: EthSpec>(
     r: &ExecutionRequestsIzar<E>,
 ) -> ev1::ElectraExecutionRequests {
@@ -562,7 +567,7 @@ pub fn pq_envelope_execution_requests<E: EthSpec>(
             r.deposits.iter(),
             r.withdrawals.iter(),
             r.consolidations.iter(),
-            r.builder_deposits.iter().map(builder_deposit).collect(),
+            r.legacy_builder_deposits.iter().map(builder_deposit).collect(),
             r.builder_exits.iter().map(builder_exit).collect(),
         )
     }

@@ -188,7 +188,7 @@ impl BeaconNode {
             .await
             .map_err(error)
             .with_context(|| format!("failed to fetch block header {id}"))?
-            .map(|h| h.data.header.message))
+            .map(|h| h.data.header.message().clone()))
     }
 }
 

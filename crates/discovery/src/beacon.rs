@@ -155,7 +155,7 @@ impl Beacon {
             finalized_root: finality.finalized.root.0,
             finalized_epoch: finality.finalized.epoch.as_u64(),
             head_root: header.root.0,
-            head_slot: header.header.message.slot.as_u64(),
+            head_slot: header.header.message().slot.as_u64(),
         };
         *self.status.write() = status;
         Ok(())

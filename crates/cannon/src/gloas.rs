@@ -6,7 +6,7 @@ use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
-    BeaconState, BeaconStateError, Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
+    BeaconState, BeaconStateError, BuilderPendingPayment, BuilderPendingWithdrawal, BuilderRecord,
     ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock,
 };
 use xatu_ethereum::{
@@ -40,7 +40,7 @@ pub(crate) struct GloasEpochState {
     latest_block_header_slot: u64,
     finalized_epoch: u64,
     ptc_window: Vec<Vec<u64>>,
-    builders: Vec<Builder>,
+    builders: Vec<BuilderRecord>,
     builder_pending_payments: Vec<BuilderPendingPayment>,
     builder_pending_withdrawals: Vec<BuilderPendingWithdrawal>,
     execution_payload_availability: Vec<u8>,
@@ -54,7 +54,11 @@ macro_rules! epoch_state {
             latest_block_header_slot: $s.latest_block_header.slot.as_u64(),
             finalized_epoch: $s.finalized_checkpoint.epoch.as_u64(),
             ptc_window: $s.ptc_window.iter().map(|c| c.to_vec()).collect(),
-            builders: $s.builders.iter().map(|b| Builder::clone(b)).collect(),
+            builders: $s
+                .builders
+                .iter()
+                .map(|b| BuilderRecord::from(b.clone()))
+                .collect(),
             builder_pending_payments: $s.builder_pending_payments.iter().cloned().collect(),
             builder_pending_withdrawals: $s.builder_pending_withdrawals.iter().cloned().collect(),
             execution_payload_availability: $s.execution_payload_availability.as_ssz_bytes(),
@@ -169,10 +173,10 @@ pub(crate) fn ptc_members(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<Decor
     Ok(events)
 }
 
-fn builder_status(builder: &Builder, finalized_epoch: u64) -> &'static str {
-    if builder.withdrawable_epoch.as_u64() != FAR_FUTURE_EPOCH {
+fn builder_status(builder: &BuilderRecord, finalized_epoch: u64) -> &'static str {
+    if builder.withdrawable_epoch().as_u64() != FAR_FUTURE_EPOCH {
         "exited"
-    } else if builder.deposit_epoch.as_u64() < finalized_epoch {
+    } else if builder.deposit_epoch().as_u64() < finalized_epoch {
         "active"
     } else {
         "pending"
@@ -190,12 +194,12 @@ pub(crate) fn builders(ctx: &Ctx, input: &StateInput<'_>) -> Vec<DecoratedEvent>
                 Name::BeaconApiEthV1BeaconStateBuilder,
                 D::EthV1BeaconStateBuilder(x::BuilderData {
                     index: u64v(index as u64),
-                    pubkey: hex0x(&b.pubkey.serialize()),
-                    version: u32v(u32::from(b.version)),
-                    execution_address: hex0x(b.execution_address.as_slice()),
-                    balance: u64v(b.balance),
-                    deposit_epoch: u64v(b.deposit_epoch.as_u64()),
-                    withdrawable_epoch: u64v(b.withdrawable_epoch.as_u64()),
+                    pubkey: b.to_ref().pubkey().to_string(),
+                    version: u32v(u32::from(b.version())),
+                    execution_address: hex0x(b.execution_address().as_slice()),
+                    balance: u64v(b.balance()),
+                    deposit_epoch: u64v(b.deposit_epoch().as_u64()),
+                    withdrawable_epoch: u64v(b.withdrawable_epoch().as_u64()),
                     status: builder_status(b, input.state.finalized_epoch).to_string(),
                 }),
                 AD::EthV1BeaconStateBuilder(cm::AdditionalEthV1BeaconStateBuilderData {

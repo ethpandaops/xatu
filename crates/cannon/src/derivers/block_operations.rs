@@ -1,6 +1,6 @@
 use anyhow::{Result, anyhow};
 use types::{IndexedAttestationRef, SignedBeaconBlock};
-use xatu_ethereum::beacon_block::SignedBlock;
+use xatu_ethereum::beacon_block::{SignedBlock, bls_signature};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -117,7 +117,7 @@ fn attester_slashings(b: &SignedBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                 }),
                 original_data_index: None,
             }),
-            signature: a.signature().map_or_else(|_| String::new(), ssz_hex),
+            signature: bls_signature(&a.signature()),
         })
     }
     b.attester_slashings()

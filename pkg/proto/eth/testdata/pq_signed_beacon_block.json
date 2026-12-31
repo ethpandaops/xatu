@@ -159,7 +159,7 @@
         "deposits": [],
         "withdrawals": [],
         "consolidations": [],
-        "builder_deposits": [],
+        "legacy_builder_deposits": [],
         "builder_exits": [],
         "validator_pq_registrations": [
           {
@@ -175,7 +175,9 @@
             "builder_pubkey": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "pq_data": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
           }
-        ]
+        ],
+        "validator_deposits": [],
+        "builder_deposits": []
       }
     }
   },

@@ -483,7 +483,7 @@ allow-git = [
     "https://github.com/sigp/ssz_types",
     "https://github.com/sigp/milhouse",
     "https://github.com/sigp/ethereum_ssz",
-    "https://github.com/sigp/tree_hash",
+    "https://github.com/eserilev/tree_hash",
     "https://github.com/paradigmxyz/reth",
     "https://github.com/ethpandaops/cryo",
 ]

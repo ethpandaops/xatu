@@ -112,7 +112,7 @@ impl BeaconNode {
                 .ok_or_else(|| anyhow!("no canonical block for id {block_id}"))?
                 .data
                 .header
-                .message
+                .message()
                 .slot
                 .as_u64()
         };

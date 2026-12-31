@@ -4,11 +4,11 @@
 use bls::Signature;
 use ssz::{Decode, DecodeError};
 use types::{
-    AttestationRef, AttesterSlashingRef, BuilderDepositRequest, BuilderExitRequest, ChainSpec, Deposit,
-    EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef,
-    PayloadAttestation, ProposerSlashing, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeIzar,
-    SignedVoluntaryExit, Slot, SyncAggregate,
+    AttestationRef, AttesterSlashingRef, BlockSignatureRef, BuilderDepositRequest, BuilderExitRequest,
+    ChainSpec, Deposit, EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ForkName, Graffiti, Hash256,
+    ListRef, PayloadAttestation, ProposerSlashingBase, ProposerSlashingRef, SignedBeaconBlock,
+    SignedBlsToExecutionChange, SignedExecutionPayloadBidBase, SignedExecutionPayloadEnvelopeGloas,
+    SignedExecutionPayloadEnvelopeIzar, SignedVoluntaryExit, Slot, SyncAggregate,
 };
 use xatu_proto::xatu::eth::{v1 as ev1, v2 as ev2};
 
@@ -21,10 +21,6 @@ use crate::{
 };
 
 #[derive(Debug, Clone, PartialEq)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "PQ blocks carry their XMSS signature inline; blocks are decoded once and shared behind an Arc"
-)]
 pub enum SignedBlock<E: EthSpec> {
     Lighthouse(SignedBeaconBlock<E>),
     Heze(heze::SignedBeaconBlock<E>),
@@ -109,10 +105,10 @@ impl<E: EthSpec> SignedBlock<E> {
     /// The proposer's signature as its SSZ bytes: a BLS signature, or an XMSS signature for PQ blocks.
     pub fn signature_bytes(&self) -> Vec<u8> {
         match self {
-            Self::Lighthouse(SignedBeaconBlock::Izar(b)) => b.signature.as_bytes().to_vec(),
-            Self::Lighthouse(b) => b
-                .signature()
-                .map_or_else(|_| Vec::new(), |s| s.serialize().to_vec()),
+            Self::Lighthouse(b) => match b.signature() {
+                BlockSignatureRef::Bls(s) => s.serialize().to_vec(),
+                BlockSignatureRef::Xmss(s) => s.as_bytes().to_vec(),
+            },
             Self::Heze(b) => b.signature.serialize().to_vec(),
         }
     }
@@ -159,14 +155,18 @@ impl<E: EthSpec> SignedBlock<E> {
 
     /// The block's BLS-signed proposer slashings. PQ blocks carry XMSS-signed ones instead and
     /// report none here.
-    pub fn proposer_slashings(&self) -> &[ProposerSlashing] {
+    pub fn proposer_slashings(&self) -> Vec<&ProposerSlashingBase> {
         match self {
             Self::Lighthouse(b) => b
                 .message()
                 .body()
                 .proposer_slashings()
-                .map_or(&[], ListRef::as_slice),
-            Self::Heze(b) => &b.message.body.proposer_slashings,
+                .filter_map(|s| match s {
+                    ProposerSlashingRef::Base(s) => Some(s),
+                    ProposerSlashingRef::Izar(_) => None,
+                })
+                .collect(),
+            Self::Heze(b) => b.message.body.proposer_slashings.iter().collect(),
         }
     }
 
@@ -205,7 +205,7 @@ impl<E: EthSpec> SignedBlock<E> {
     }
 
     /// The execution payload bid of a Gloas or Heze block.
-    pub fn signed_execution_payload_bid(&self) -> Option<&SignedExecutionPayloadBid<E>> {
+    pub fn signed_execution_payload_bid(&self) -> Option<&SignedExecutionPayloadBidBase<E>> {
         match self {
             Self::Lighthouse(SignedBeaconBlock::Gloas(b)) => {
                 Some(&b.message.body.signed_execution_payload_bid)
@@ -235,10 +235,6 @@ impl<E: EthSpec> SignedBlock<E> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "PQ envelopes carry their XMSS signature inline; envelopes are decoded once and shared behind an Arc"
-)]
 pub enum SignedEnvelope<E: EthSpec> {
     Gloas(SignedExecutionPayloadEnvelopeGloas<E>),
     Pq(SignedExecutionPayloadEnvelopeIzar<E>),
@@ -292,7 +288,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
     pub fn builder_deposits(&self) -> &[BuilderDepositRequest] {
         match self {
             Self::Gloas(e) => &e.message.execution_requests.builder_deposits,
-            Self::Pq(e) => &e.message.execution_requests.builder_deposits,
+            Self::Pq(e) => &e.message.execution_requests.legacy_builder_deposits,
             Self::Heze(e) => &e.message.execution_requests.builder_deposits,
         }
     }

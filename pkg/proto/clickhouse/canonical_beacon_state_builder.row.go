@@ -15,7 +15,7 @@ type CanonicalBeaconStateBuilderRow struct {
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
 	StateId string `ch:"state_id" json:"state_id"`
 	BuilderIndex uint64 `ch:"builder_index" json:"builder_index"`
-	Pubkey *string `ch:"pubkey" json:"pubkey"`
+	Pubkey string `ch:"pubkey" json:"pubkey"`
 	Version uint32 `ch:"version" json:"version"`
 	ExecutionAddress *string `ch:"execution_address" json:"execution_address"`
 	Balance uint64 `ch:"balance" json:"balance"`
@@ -39,9 +39,7 @@ func (r *CanonicalBeaconStateBuilderRow) ToProto() *CanonicalBeaconStateBuilder 
 	p.EpochStartDateTime = r.EpochStartDateTime
 	p.StateId = r.StateId
 	p.BuilderIndex = r.BuilderIndex
-	if r.Pubkey != nil {
-		p.Pubkey = *r.Pubkey
-	}
+	p.Pubkey = r.Pubkey
 	p.Version = r.Version
 	if r.ExecutionAddress != nil {
 		p.ExecutionAddress = *r.ExecutionAddress

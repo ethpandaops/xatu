@@ -459,7 +459,7 @@ func BuildListCanonicalBeaconStateBuilderQuery(req *ListCanonicalBeaconStateBuil
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "state_id", "builder_index", "NULLIF(`pubkey`, repeat('\x00', 98)) AS `pubkey`", "toUInt32(`version`) AS `version`", "NULLIF(`execution_address`, repeat('\x00', 42)) AS `execution_address`", "balance", "deposit_epoch", "withdrawable_epoch", "status", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "state_id", "builder_index", "pubkey", "toUInt32(`version`) AS `version`", "NULLIF(`execution_address`, repeat('\x00', 42)) AS `execution_address`", "balance", "deposit_epoch", "withdrawable_epoch", "status", "meta_network_name"}
 
 	return BuildParameterizedQuery("canonical_beacon_state_builder", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -479,7 +479,7 @@ func BuildGetCanonicalBeaconStateBuilderQuery(req *GetCanonicalBeaconStateBuilde
 	orderByClause := " ORDER BY meta_network_name, epoch_start_date_time, epoch, builder_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "state_id", "builder_index", "NULLIF(`pubkey`, repeat('\x00', 98)) AS `pubkey`", "toUInt32(`version`) AS `version`", "NULLIF(`execution_address`, repeat('\x00', 42)) AS `execution_address`", "balance", "deposit_epoch", "withdrawable_epoch", "status", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "state_id", "builder_index", "pubkey", "toUInt32(`version`) AS `version`", "NULLIF(`execution_address`, repeat('\x00', 42)) AS `execution_address`", "balance", "deposit_epoch", "withdrawable_epoch", "status", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_state_builder", columns, qb, orderByClause, 1, 0, options...)

@@ -36,7 +36,7 @@ type CanonicalBeaconStateBuilder struct {
 	StateId string `protobuf:"bytes,14,opt,name=state_id,json=stateId,proto3" json:"state_id,omitempty"`
 	// The index of the builder in the registry
 	BuilderIndex uint64 `protobuf:"varint,15,opt,name=builder_index,json=builderIndex,proto3" json:"builder_index,omitempty"`
-	// The public key of the builder
+	// The public key of the builder, a BLS key before Izar and an XMSS key from then on
 	Pubkey string `protobuf:"bytes,16,opt,name=pubkey,proto3" json:"pubkey,omitempty"`
 	// The builder version byte
 	Version uint32 `protobuf:"varint,17,opt,name=version,proto3" json:"version,omitempty"`
@@ -195,7 +195,7 @@ type ListCanonicalBeaconStateBuilderRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,5,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by state_id - The state ID the registry was read from (optional)
 	StateId *StringFilter `protobuf:"bytes,6,opt,name=state_id,json=stateId,proto3" json:"state_id,omitempty"`
-	// Filter by pubkey - The public key of the builder (optional)
+	// Filter by pubkey - The public key of the builder, a BLS key before Izar and an XMSS key from then on (optional)
 	Pubkey *StringFilter `protobuf:"bytes,7,opt,name=pubkey,proto3" json:"pubkey,omitempty"`
 	// Filter by version - The builder version byte (optional)
 	Version *UInt32Filter `protobuf:"bytes,8,opt,name=version,proto3" json:"version,omitempty"`

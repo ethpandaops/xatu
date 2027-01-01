@@ -14,7 +14,7 @@ pub(crate) struct Batch {
     pub(crate) epoch_start_date_time: DateTime,
     pub(crate) state_id: StrCol,
     pub(crate) builder_index: Col<u64>,
-    pub(crate) pubkey: FixedStr<98>,
+    pub(crate) pubkey: StrCol,
     pub(crate) version: Col<u8>,
     pub(crate) execution_address: FixedStr<42>,
     pub(crate) balance: Col<u64>,

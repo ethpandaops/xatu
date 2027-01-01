@@ -18,7 +18,7 @@ message CanonicalBeaconStateBuilder {
   string state_id = 14;
   // The index of the builder in the registry
   uint64 builder_index = 15;
-  // The public key of the builder
+  // The public key of the builder, a BLS key before Izar and an XMSS key from then on
   string pubkey = 16;
   // The builder version byte
   uint32 version = 17;
@@ -54,7 +54,7 @@ message ListCanonicalBeaconStateBuilderRequest {
   UInt32Filter updated_date_time = 5;
   // Filter by state_id - The state ID the registry was read from (optional)
   StringFilter state_id = 6;
-  // Filter by pubkey - The public key of the builder (optional)
+  // Filter by pubkey - The public key of the builder, a BLS key before Izar and an XMSS key from then on (optional)
   StringFilter pubkey = 7;
   // Filter by version - The builder version byte (optional)
   UInt32Filter version = 8;

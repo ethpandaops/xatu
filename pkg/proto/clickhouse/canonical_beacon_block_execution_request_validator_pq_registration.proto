@@ -3,6 +3,7 @@ syntax = "proto3";
 package clickhouse.v1;
 
 import "common.proto";
+import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
@@ -36,6 +37,8 @@ message CanonicalBeaconBlockExecutionRequestValidatorPqRegistration {
   string pq_data = 23;
   // Ethereum network name
   string meta_network_name = 24;
+  // The sweep threshold the validator asks for
+  google.protobuf.UInt32Value sweep_threshold = 25;
 }
 
 // Request for listing canonical_beacon_block_execution_request_validator_pq_registration records
@@ -72,6 +75,8 @@ message ListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationRequest {
   StringFilter validator_pubkey = 13;
   // Filter by pq_data - The 72 bytes of PQ material being registered (optional)
   StringFilter pq_data = 14;
+  // Filter by sweep_threshold - The sweep threshold the validator asks for (optional)
+  NullableUInt32Filter sweep_threshold = 15;
 
   // The maximum number of canonical_beacon_block_execution_request_validator_pq_registration to return.
   // If unspecified, at most 100 items will be returned.

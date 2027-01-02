@@ -94,6 +94,9 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         N::BeaconApiEthV1BeaconStatePendingPartialWithdrawal => {
             matches!(data, Some(Data::EthV1BeaconStatePendingPartialWithdrawal(_)))
         }
+        N::BeaconApiEthV1BeaconStatePqRegistration => {
+            matches!(data, Some(Data::EthV1BeaconStatePqRegistration(_)))
+        }
         N::BeaconApiEthV1BeaconStateValidatorPqKey => {
             matches!(data, Some(Data::EthV1BeaconStateValidatorPqKey(_)))
         }

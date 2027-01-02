@@ -9,7 +9,7 @@ use xatu_proto::xatu::{
 use super::{
     Deriver, beacon_committee, beacon_state, block_operations, graffiti, proposer_duty, rewards, withdrawal,
 };
-use crate::{beacon::Block, events::Ctx, gloas, pq};
+use crate::{beacon::Block, events::Ctx, gloas, pq, pq_registrations};
 
 pub(crate) type SlotEvents =
     for<'a> fn(&'a Deriver, &'a Block, u64) -> BoxFuture<'a, Result<Vec<DecoratedEvent>>>;
@@ -913,6 +913,31 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
         marker: |data| match data {
             Data::EthV1BeaconStateValidatorPqKey(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
+        config_key: "beaconStatePqRegistration",
+        cannon_type: T::BeaconApiEthV1BeaconStatePqRegistration,
+        module: "cannon/event/beacon/eth/v1/beacon_state_pq_registration",
+        label: None,
+        fork: "heze",
+        iterator_look_ahead: 2,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: true,
+        logs_failed_epoch: true,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::GloasStateWithPrevious(|ctx, input| Ok(pq_registrations::changes(ctx, input))),
+            look_ahead: LookAhead::None,
+        },
+        location: |marker| {
+            Data::EthV1BeaconStatePqRegistration(x::CannonLocationEthV1BeaconStatePqRegistration {
+                backfilling_checkpoint_marker: marker,
+            })
+        },
+        marker: |data| match data {
+            Data::EthV1BeaconStatePqRegistration(d) => d.backfilling_checkpoint_marker,
             _ => None,
         },
     },

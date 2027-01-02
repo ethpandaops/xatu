@@ -25,6 +25,7 @@ message HezeValidatorPqRegistrationRequest {
     google.protobuf.StringValue source_address = 1 [json_name = "source_address"];
     google.protobuf.StringValue validator_pubkey = 2 [json_name = "validator_pubkey"];
     google.protobuf.StringValue pq_data = 3 [json_name = "pq_data"];
+    google.protobuf.UInt64Value sweep_threshold = 4 [json_name = "sweep_threshold"];
 }
 
 message HezeBuilderPqRegistrationRequest {

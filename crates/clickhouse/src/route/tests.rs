@@ -750,7 +750,7 @@ fn heze_pq_registration_requests_write_their_tables() {
             "canonical_beacon_block_execution_request_validator_pq_registration",
             &request(
                 "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION",
-                json!({"source_address": address, "validator_pubkey": pubkey, "pq_data": format!("0x{}", "dd".repeat(72))}),
+                json!({"source_address": address, "validator_pubkey": pubkey, "pq_data": format!("0x{}", "dd".repeat(80)), "sweep_threshold": "2048"}),
             ),
         ),
         &json!({
@@ -760,7 +760,8 @@ fn heze_pq_registration_requests_write_their_tables() {
             "position_in_block": 1,
             "source_address": address,
             "validator_pubkey": pubkey,
-            "pq_data": format!("0x{}", "dd".repeat(72)),
+            "pq_data": format!("0x{}", "dd".repeat(80)),
+            "sweep_threshold": 2048,
             "meta_network_name": "hegota",
         }),
     );
@@ -1051,6 +1052,53 @@ fn validator_pq_keys_write_one_row_per_listed_validator() {
             "vrf_root": format!("0x{}", "dd".repeat(40)),
             "execution_address": format!("0x{}", "11".repeat(20)),
             "max_effective_balance": 8_192_000_000_000_u64,
+        }),
+    );
+}
+
+#[test]
+fn heze_pq_registration_changes_write_one_row_each() {
+    let changes = event(json!({
+        "event": {"name": "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION", "date_time": "2027-01-15T09:05:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "hegota"}},
+            "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION": {
+                "epoch": {"number": "226", "start_date_time": "2027-01-15T09:04:00Z"},
+                "state_id": "7232"
+            }
+        }},
+        "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION": {"changes": [
+            {"kind": "validator", "change": "updated", "position": "0", "validator_index": "0", "pq_data": "0xaa", "target_index": "3", "sweep_threshold": "2048", "registration_slot": "7201"},
+            {"kind": "builder", "change": "added", "position": "1", "builder_pubkey": "0xbb", "pq_data": "0xcc", "registration_slot": "7202"}
+        ]}
+    }));
+    let rows = flatten("canonical_beacon_state_pq_registration", &changes).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_columns(
+        &rows[0],
+        &json!({
+            "epoch": 226,
+            "state_id": "7232",
+            "kind": "validator",
+            "change": "updated",
+            "position": 0,
+            "validator_index": 0,
+            "builder_pubkey": null,
+            "target_index": 3,
+            "sweep_threshold": 2048,
+            "registration_slot": 7201,
+        }),
+    );
+    assert_columns(
+        &rows[1],
+        &json!({
+            "kind": "builder",
+            "position": 1,
+            "validator_index": null,
+            "builder_pubkey": "0xbb",
+            "target_index": null,
+            "sweep_threshold": null,
         }),
     );
 }

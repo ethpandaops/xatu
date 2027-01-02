@@ -581,6 +581,26 @@ tables:
       - payload.withdrawable_epoch
       - additional.epoch.number
       - additional.position_in_queue
+  canonical_beacon_state_pq_registration:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION]
+    each: payload.changes
+    require:
+      - additional.epoch.number
+      - item.kind
+      - item.change
+      - item.position
+      - item.pq_data
+      - item.registration_slot
+    columns:
+      kind: item.kind
+      change: item.change
+      position: item.position
+      validator_index: item.validator_index
+      builder_pubkey: item.builder_pubkey
+      pq_data: item.pq_data
+      target_index: item.target_index
+      sweep_threshold: item.sweep_threshold
+      registration_slot: item.registration_slot
   canonical_beacon_state_preregistration:
     events: [BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION]
     require:

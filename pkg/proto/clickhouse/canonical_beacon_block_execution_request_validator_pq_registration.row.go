@@ -3,6 +3,10 @@
 
 package clickhouse
 
+import (
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
+)
+
 // CanonicalBeaconBlockExecutionRequestValidatorPqRegistrationRow is a ClickHouse-scannable result row for the canonical_beacon_block_execution_request_validator_pq_registration table.
 // Field types match the SELECT column expressions produced by
 // BuildListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery and BuildGetCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery: DateTime columns are unix
@@ -24,6 +28,7 @@ type CanonicalBeaconBlockExecutionRequestValidatorPqRegistrationRow struct {
 	ValidatorPubkey string `ch:"validator_pubkey" json:"validator_pubkey"`
 	PqData string `ch:"pq_data" json:"pq_data"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	SweepThreshold *uint32 `ch:"sweep_threshold" json:"sweep_threshold"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -55,5 +60,8 @@ func (r *CanonicalBeaconBlockExecutionRequestValidatorPqRegistrationRow) ToProto
 	p.ValidatorPubkey = r.ValidatorPubkey
 	p.PqData = r.PqData
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.SweepThreshold != nil {
+		p.SweepThreshold = wrapperspb.UInt32(*r.SweepThreshold)
+	}
 	return p
 }

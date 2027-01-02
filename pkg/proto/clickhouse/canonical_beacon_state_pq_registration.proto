@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the changes to the PQ registrations (EIP-8483) in the Heze beacon state between the starts of consecutive epochs: the registrations the chain accepted, where the execution request tables hold every request.
+message CanonicalBeaconStatePqRegistration {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // The epoch at whose first slot the change was first seen
+  uint32 epoch = 12;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 13;
+  // The state ID the registrations were read from, the first slot of the epoch
+  string state_id = 14;
+  // validator (BeaconState.validator_pq_registrations) or builder (BeaconState.builder_pq_registrations)
+  string kind = 15;
+  // added for the first registration of a validator or builder, updated for one that replaces another, removed for one no longer in the state
+  string change = 16;
+  // The index of the registration in its list, in the previous state for removed and in the current state otherwise
+  uint32 position = 17;
+  // The index of the registered validator, NULL for builders
+  google.protobuf.UInt32Value validator_index = 18;
+  // The BLS public key of the registered builder, NULL for validators
+  google.protobuf.StringValue builder_pubkey = 19;
+  // The registered PQ material
+  string pq_data = 20;
+  // The index of the target validator of the registration, NULL for builders
+  google.protobuf.UInt64Value target_index = 21;
+  // The registered sweep threshold, NULL for builders
+  google.protobuf.UInt32Value sweep_threshold = 22;
+  // The slot the beacon state records for the registration
+  uint32 registration_slot = 23;
+  // Ethereum network name
+  string meta_network_name = 24;
+}
+
+// Request for listing canonical_beacon_state_pq_registration records
+message ListCanonicalBeaconStatePqRegistrationRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (ORDER BY column 2 - optional)
+  UInt32Filter epoch_start_date_time = 2;
+
+  // Filter by epoch - The epoch at whose first slot the change was first seen (ORDER BY column 3 - optional)
+  UInt32Filter epoch = 3;
+
+  // Filter by kind - validator (BeaconState.validator_pq_registrations) or builder (BeaconState.builder_pq_registrations) (ORDER BY column 4 - optional)
+  StringFilter kind = 4;
+
+  // Filter by change - added for the first registration of a validator or builder, updated for one that replaces another, removed for one no longer in the state (ORDER BY column 5 - optional)
+  StringFilter change = 5;
+
+  // Filter by position - The index of the registration in its list, in the previous state for removed and in the current state otherwise (ORDER BY column 6 - optional)
+  UInt32Filter position = 6;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by state_id - The state ID the registrations were read from, the first slot of the epoch (optional)
+  StringFilter state_id = 8;
+  // Filter by validator_index - The index of the registered validator, NULL for builders (optional)
+  NullableUInt32Filter validator_index = 9;
+  // Filter by builder_pubkey - The BLS public key of the registered builder, NULL for validators (optional)
+  NullableStringFilter builder_pubkey = 10;
+  // Filter by pq_data - The registered PQ material (optional)
+  StringFilter pq_data = 11;
+  // Filter by target_index - The index of the target validator of the registration, NULL for builders (optional)
+  NullableUInt64Filter target_index = 12;
+  // Filter by sweep_threshold - The registered sweep threshold, NULL for builders (optional)
+  NullableUInt32Filter sweep_threshold = 13;
+  // Filter by registration_slot - The slot the beacon state records for the registration (optional)
+  UInt32Filter registration_slot = 14;
+
+  // The maximum number of canonical_beacon_state_pq_registration to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalBeaconStatePqRegistration` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_beacon_state_pq_registration records
+message ListCanonicalBeaconStatePqRegistrationResponse {
+  // The list of canonical_beacon_state_pq_registration.
+  repeated CanonicalBeaconStatePqRegistration canonical_beacon_state_pq_registration = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_beacon_state_pq_registration record by primary key
+message GetCanonicalBeaconStatePqRegistrationRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_beacon_state_pq_registration record
+message GetCanonicalBeaconStatePqRegistrationResponse {
+  CanonicalBeaconStatePqRegistration item = 1;
+}
+
+// Query canonical_beacon_state_pq_registration data
+service CanonicalBeaconStatePqRegistrationService {
+  // List records | Contains the changes to the PQ registrations (EIP-8483) in the Heze beacon state between the starts of consecutive epochs: the registrations the chain accepted, where the execution request tables hold every request.
+  rpc List(ListCanonicalBeaconStatePqRegistrationRequest) returns (ListCanonicalBeaconStatePqRegistrationResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalBeaconStatePqRegistrationRequest) returns (GetCanonicalBeaconStatePqRegistrationResponse);
+}

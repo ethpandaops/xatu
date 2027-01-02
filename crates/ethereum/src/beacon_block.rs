@@ -264,6 +264,7 @@ pub fn validator_pq_registration(
         source_address: sv(checksum(&r.source_address)),
         validator_pubkey: sv(hex0x(&r.validator_pubkey.serialize())),
         pq_data: sv(hex0x(r.pq_data.as_slice())),
+        sweep_threshold: u64v(u64::from(r.sweep_threshold)),
     }
 }
 

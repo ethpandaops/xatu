@@ -2,7 +2,7 @@
 
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::column::{Col, Column, DateTime, FixedStr, Push, Sink, StrCol};
+use crate::route::column::{Col, Column, DateTime, FixedStr, Nullable, Push, Sink, StrCol};
 use crate::route::meta::MetaView;
 
 pub(crate) const TABLE: &str = "canonical_beacon_block_execution_request_validator_pq_registration";
@@ -23,6 +23,7 @@ pub(crate) struct Batch {
     pub(crate) validator_pubkey: StrCol,
     pub(crate) pq_data: StrCol,
     pub(crate) meta_network_name: StrCol,
+    pub(crate) sweep_threshold: Nullable<Col<u16>>,
     pub(crate) rows: usize,
 }
 
@@ -53,6 +54,7 @@ impl crate::route::GeneratedBatch for Batch {
         "validator_pubkey",
         "pq_data",
         "meta_network_name",
+        "sweep_threshold",
     ];
 
     fn rows(&self) -> usize {
@@ -76,6 +78,7 @@ impl crate::route::GeneratedBatch for Batch {
         self.validator_pubkey.encode_into(&mut b, "validator_pubkey")?;
         self.pq_data.encode_into(&mut b, "pq_data")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
+        self.sweep_threshold.encode_into(&mut b, "sweep_threshold")?;
         Ok(b)
     }
 
@@ -99,6 +102,7 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("validator_pubkey".into(), self.validator_pubkey.snap(i));
                 r.insert("pq_data".into(), self.pq_data.snap(i));
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
+                r.insert("sweep_threshold".into(), self.sweep_threshold.snap(i));
                 r
             })
             .collect()
@@ -179,6 +183,8 @@ impl Flatten for Batch {
         self.source_address.push(strv(p.source_address.as_ref()));
         self.validator_pubkey.push(strv(p.validator_pubkey.as_ref()));
         self.pq_data.push(strv(p.pq_data.as_ref()));
+        self.sweep_threshold
+            .push(p.sweep_threshold.as_ref().map(|v| v.value).map(|v| v as u16));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

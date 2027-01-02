@@ -460,6 +460,40 @@ func BuildListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery(r
 		}
 	}
 
+	// Add filter for column: sweep_threshold
+	if req.SweepThreshold != nil {
+		switch filter := req.SweepThreshold.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("sweep_threshold", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("sweep_threshold", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("sweep_threshold", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("sweep_threshold", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("sweep_threshold", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("sweep_threshold", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("sweep_threshold", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("sweep_threshold", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("sweep_threshold", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("sweep_threshold")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("sweep_threshold")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -485,7 +519,7 @@ func BuildListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery(r
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_version", "block_number", "block_hash", "position_in_block", "source_address", "validator_pubkey", "pq_data", "meta_network_name"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_version", "block_number", "block_hash", "position_in_block", "source_address", "validator_pubkey", "pq_data", "meta_network_name", "sweep_threshold"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -497,7 +531,7 @@ func BuildListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery(r
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "validator_pubkey", "pq_data", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "validator_pubkey", "pq_data", "meta_network_name", "toUInt32(`sweep_threshold`) AS `sweep_threshold`"}
 
 	return BuildParameterizedQuery("canonical_beacon_block_execution_request_validator_pq_registration", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -517,7 +551,7 @@ func BuildGetCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationQuery(re
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, block_root, position_in_block"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "validator_pubkey", "pq_data", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "validator_pubkey", "pq_data", "meta_network_name", "toUInt32(`sweep_threshold`) AS `sweep_threshold`"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_block_execution_request_validator_pq_registration", columns, qb, orderByClause, 1, 0, options...)

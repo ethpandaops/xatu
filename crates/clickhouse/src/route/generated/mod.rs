@@ -85,6 +85,7 @@ pub(crate) mod canonical_beacon_state_finality_checkpoint;
 pub(crate) mod canonical_beacon_state_pending_consolidation;
 pub(crate) mod canonical_beacon_state_pending_deposit;
 pub(crate) mod canonical_beacon_state_pending_partial_withdrawal;
+pub(crate) mod canonical_beacon_state_pq_registration;
 pub(crate) mod canonical_beacon_state_preregistration;
 pub(crate) mod canonical_beacon_state_ptc_member;
 pub(crate) mod canonical_beacon_state_randao;
@@ -282,6 +283,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_state_pending_consolidation::route(),
         canonical_beacon_state_pending_deposit::route(),
         canonical_beacon_state_pending_partial_withdrawal::route(),
+        canonical_beacon_state_pq_registration::route(),
         canonical_beacon_state_preregistration::route(),
         canonical_beacon_state_ptc_member::route(),
         canonical_beacon_state_randao::route(),

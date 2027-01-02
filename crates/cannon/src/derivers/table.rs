@@ -9,7 +9,7 @@ use xatu_proto::xatu::{
 use super::{
     Deriver, beacon_committee, beacon_state, block_operations, graffiti, proposer_duty, rewards, withdrawal,
 };
-use crate::{beacon::Block, events::Ctx, gloas, pq};
+use crate::{beacon::Block, events::Ctx, gloas, pq, pq_registrations};
 
 pub(crate) type SlotEvents =
     for<'a> fn(&'a Deriver, &'a Block, u64) -> BoxFuture<'a, Result<Vec<DecoratedEvent>>>;
@@ -928,7 +928,7 @@ pub(crate) const DERIVERS: &[Spec] = &[
         logs_failed_epoch: true,
         start_log_name: None,
         derive: Derive::Epochs {
-            events: Events::GloasStateWithPrevious(pq_registrations::changes),
+            events: Events::GloasStateWithPrevious(|ctx, input| Ok(pq_registrations::changes(ctx, input))),
             look_ahead: LookAhead::None,
         },
         location: |marker| {

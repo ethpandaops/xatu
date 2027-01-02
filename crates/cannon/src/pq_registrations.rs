@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use anyhow::Result;
 use xatu_ethereum::heze;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
@@ -107,25 +106,25 @@ fn diff(current: &[PqRegistration], previous: &[PqRegistration]) -> Vec<x::PqReg
     changes
 }
 
-pub(crate) fn changes(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<DecoratedEvent>> {
+pub(crate) fn changes(ctx: &Ctx, input: &StateInput<'_>) -> Vec<DecoratedEvent> {
     if input.state.pq.is_some() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let previous = input
         .previous
         .map_or(&[][..], |(_, previous)| &previous.pq_registrations[..]);
     let changes = diff(&input.state.pq_registrations, previous);
     if changes.is_empty() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
-    Ok(vec![ctx.event(
+    vec![ctx.event(
         Name::BeaconApiEthV1BeaconStatePqRegistration,
         D::EthV1BeaconStatePqRegistration(x::PqRegistrationsData { changes }),
         AD::EthV1BeaconStatePqRegistration(cm::AdditionalEthV1BeaconStatePqRegistrationsData {
             epoch: ctx.epoch_v2(input.epoch),
             state_id: input.state_id.to_string(),
         }),
-    )])
+    )]
 }
 
 #[cfg(test)]

@@ -492,6 +492,39 @@ message ValidatorPqKey {
       [ json_name = "max_effective_balance" ];
 }
 
+// PqRegistrationsData contains the changes to the PQ registrations of the Heze
+// beacon state (EIP-8483, BeaconState.validator_pq_registrations and
+// builder_pq_registrations) between the starts of two consecutive epochs.
+message PqRegistrationsData {
+  repeated PqRegistrationChange changes = 1 [ json_name = "changes" ];
+}
+
+// PqRegistrationChange is one registration that was added, replaced or removed.
+message PqRegistrationChange {
+  // Kind is "validator" or "builder".
+  string kind = 1 [ json_name = "kind" ];
+  // Change is "added" for the first registration of a validator or builder,
+  // "updated" for one that replaces another, and "removed" for one that is no
+  // longer in the state.
+  string change = 2 [ json_name = "change" ];
+  // Position is the index of the registration in its list, in the state that
+  // holds it.
+  google.protobuf.UInt64Value position = 3 [ json_name = "position" ];
+  // ValidatorIndex is the registered validator. Unset for builders.
+  google.protobuf.UInt64Value validator_index = 4 [ json_name = "validator_index" ];
+  // BuilderPubkey is the BLS public key of the registered builder. Empty for
+  // validators.
+  string builder_pubkey = 5 [ json_name = "builder_pubkey" ];
+  // PqData is the registered PQ material.
+  string pq_data = 6 [ json_name = "pq_data" ];
+  // TargetIndex is the target validator of the registration. Unset for builders.
+  google.protobuf.UInt64Value target_index = 7 [ json_name = "target_index" ];
+  // SweepThreshold is the registered sweep threshold. Unset for builders.
+  google.protobuf.UInt64Value sweep_threshold = 8 [ json_name = "sweep_threshold" ];
+  // RegistrationSlot is the slot the state records for the registration.
+  google.protobuf.UInt64Value registration_slot = 9 [ json_name = "registration_slot" ];
+}
+
 message BlockIdentifier {
   // Epoch contains the epoch information for the block.
   EpochV2 epoch = 1;
@@ -1290,6 +1323,17 @@ message ClientMeta {
     EpochV2 epoch = 1;
 
     // StateID is the state ID the keys were read from.
+    string state_id = 2 [ json_name = "state_id" ];
+  }
+
+  // AdditionalEthV1BeaconStatePqRegistrationsData contains additional data
+  // about the changes to the PQ registrations.
+  message AdditionalEthV1BeaconStatePqRegistrationsData {
+    // Epoch contains the epoch at whose start the changes were first seen.
+    EpochV2 epoch = 1;
+
+    // StateID is the state ID the registrations were read from, the first slot
+    // of the epoch.
     string state_id = 2 [ json_name = "state_id" ];
   }
 
@@ -2940,6 +2984,9 @@ message ClientMeta {
 
     // PQ (EIP-8530) validator XMSS public keys and VRF roots.
     AdditionalEthV1BeaconStateValidatorPqKeysData eth_v1_beacon_state_validator_pq_key = 154 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY" ];
+
+    // EIP-8483 (Heze) PQ registrations in the beacon state.
+    AdditionalEthV1BeaconStatePqRegistrationsData eth_v1_beacon_state_pq_registration = 155 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -3290,6 +3337,7 @@ message Event {
     BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION = 212;
     BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION = 213;
     BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY = 214;
+    BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION = 215;
     OTEL_CL_CONTEXT = 174;
     OTEL_CL_OBJECT_PUBLISHED = 175;
     OTEL_CL_OBJECT_RECEIVED = 176;
@@ -4460,6 +4508,8 @@ message DecoratedEvent {
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION" ];
     ValidatorPqKeysData eth_v1_beacon_state_validator_pq_key = 335
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY" ];
+    PqRegistrationsData eth_v1_beacon_state_pq_registration = 336
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION" ];
     xatu.telemetry.cl.Context otel_cl_context = 295
         [ json_name = "OTEL_CL_CONTEXT" ];
     xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296

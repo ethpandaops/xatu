@@ -15,6 +15,7 @@ mod location;
 mod output;
 mod phase0;
 mod pq;
+mod pq_registrations;
 mod steps;
 mod util;
 

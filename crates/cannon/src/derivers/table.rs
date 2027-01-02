@@ -917,6 +917,31 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
     },
     Spec {
+        config_key: "beaconStatePqRegistration",
+        cannon_type: T::BeaconApiEthV1BeaconStatePqRegistration,
+        module: "cannon/event/beacon/eth/v1/beacon_state_pq_registration",
+        label: None,
+        fork: "heze",
+        iterator_look_ahead: 2,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: true,
+        logs_failed_epoch: true,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::GloasStateWithPrevious(pq_registrations::changes),
+            look_ahead: LookAhead::None,
+        },
+        location: |marker| {
+            Data::EthV1BeaconStatePqRegistration(x::CannonLocationEthV1BeaconStatePqRegistration {
+                backfilling_checkpoint_marker: marker,
+            })
+        },
+        marker: |data| match data {
+            Data::EthV1BeaconStatePqRegistration(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
         config_key: "beaconStateBuilder",
         cannon_type: T::BeaconApiEthV1BeaconStateBuilder,
         module: "cannon/event/beacon/eth/v1/beacon_state_builder",

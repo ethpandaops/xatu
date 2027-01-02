@@ -168,6 +168,16 @@ func (m *HezeValidatorPqRegistrationRequest) MarshalToSizedBufferVT(dAtA []byte)
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.SweepThreshold != nil {
+		size, err := (*wrapperspb.UInt64Value)(m.SweepThreshold).MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	}
 	if m.PqData != nil {
 		size, err := (*wrapperspb.StringValue)(m.PqData).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -871,6 +881,10 @@ func (m *HezeValidatorPqRegistrationRequest) SizeVT() (n int) {
 		l = (*wrapperspb.StringValue)(m.PqData).SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	if m.SweepThreshold != nil {
+		l = (*wrapperspb.UInt64Value)(m.SweepThreshold).SizeVT()
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -1487,6 +1501,42 @@ func (m *HezeValidatorPqRegistrationRequest) UnmarshalVT(dAtA []byte) error {
 				m.PqData = &wrapperspb1.StringValue{}
 			}
 			if err := (*wrapperspb.StringValue)(m.PqData).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SweepThreshold", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.SweepThreshold == nil {
+				m.SweepThreshold = &wrapperspb1.UInt64Value{}
+			}
+			if err := (*wrapperspb.UInt64Value)(m.SweepThreshold).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex

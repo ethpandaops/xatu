@@ -280,6 +280,9 @@ enum CannonType {
 
   // PQ (EIP-8530) validator XMSS public keys and VRF roots.
   BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY = 74;
+
+  // EIP-8483 (Heze) PQ registrations in the beacon state.
+  BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION = 75;
 }
 
 message BackfillingCheckpointMarker {
@@ -429,6 +432,10 @@ message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPreregistration {
 }
 
 message CannonLocationEthV1BeaconStateValidatorPqKey {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV1BeaconStatePqRegistration {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -724,6 +731,10 @@ message CannonLocation {
     // PQ (EIP-8530) validator XMSS public keys and VRF roots.
     CannonLocationEthV1BeaconStateValidatorPqKey eth_v1_beacon_state_validator_pq_key = 77
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY" ];
+
+    // EIP-8483 (Heze) PQ registrations in the beacon state.
+    CannonLocationEthV1BeaconStatePqRegistration eth_v1_beacon_state_pq_registration = 78
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PQ_REGISTRATION" ];
   }
 }
 

@@ -29,6 +29,7 @@ use crate::{
     convert::{root, ssz_hex},
     events::Ctx,
     pq::PqEpochState,
+    pq_registrations::{self, PqRegistration},
     util::{boolv, hex0x, strv, u32v, u64v},
 };
 
@@ -45,6 +46,7 @@ pub(crate) struct GloasEpochState {
     builder_pending_withdrawals: Vec<BuilderPendingWithdrawal>,
     execution_payload_availability: Vec<u8>,
     pub(crate) pq: Option<PqEpochState>,
+    pub(crate) pq_registrations: Vec<PqRegistration>,
 }
 
 macro_rules! epoch_state {
@@ -63,6 +65,7 @@ macro_rules! epoch_state {
             builder_pending_withdrawals: $s.builder_pending_withdrawals.iter().cloned().collect(),
             execution_payload_availability: $s.execution_payload_availability.as_ssz_bytes(),
             pq: None,
+            pq_registrations: Vec::new(),
         }
     };
 }
@@ -83,7 +86,10 @@ impl GloasEpochState {
     }
 
     pub(crate) fn from_heze(s: &heze::BeaconState<E>) -> Self {
-        epoch_state!(s)
+        GloasEpochState {
+            pq_registrations: pq_registrations::read(s),
+            ..epoch_state!(s)
+        }
     }
 
     fn ptc(&self, slot: u64, slots_per_epoch: u64) -> Result<&[u64]> {

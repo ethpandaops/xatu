@@ -3,11 +3,14 @@ use std::{
     str::FromStr,
 };
 
+use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow};
 use discv5::Enr;
 use enr::NodeId;
+use reth_chainspec::EnrForkIdEntry;
 use reth_discv4::{DiscoveryUpdate, NodeRecord};
 use reth_network_peers::{AnyNode, id2pk};
+use xatu_common::bytes::hex0x;
 
 const MIN_DISCOVERY_UDP_PORT: u16 = 1024;
 
@@ -167,6 +170,20 @@ pub(crate) fn keep_record(record: &NodeRecord, local: &NodeRecord) -> bool {
     record.id != local.id && record.tcp_port != 0 && id2pk(record.id).is_ok()
 }
 
+/// Whether `record` is an execution node's record that names a fork ID hash outside `fork_id_hashes`.
+/// An empty `fork_id_hashes` allows every fork.
+pub(crate) fn on_other_fork(record: &str, fork_id_hashes: &[String]) -> bool {
+    if fork_id_hashes.is_empty() {
+        return false;
+    }
+    let Ok(enr) = Enr::from_str(record) else {
+        return false;
+    };
+    enr.get_raw_rlp("eth")
+        .and_then(|mut raw| EnrForkIdEntry::decode(&mut raw).ok())
+        .is_some_and(|entry| !fork_id_hashes.contains(&hex0x(&entry.fork_id.hash.0)))
+}
+
 pub(crate) fn parse_v5_boot(records: &[String]) -> Result<Vec<Enr>> {
     records
         .iter()
@@ -211,6 +228,7 @@ fn flatten(update: DiscoveryUpdate) -> Vec<NodeRecord> {
 #[cfg(test)]
 mod tests {
     use enr::CombinedKey;
+    use reth_chainspec::{ForkHash, ForkId};
     use reth_network_peers::PeerId;
 
     use super::*;
@@ -243,6 +261,31 @@ mod tests {
         local.id = PeerId::random();
         assert!(keep_record(&valid, &local));
         assert!(!keep_record(&off_curve, &local));
+    }
+
+    #[test]
+    fn records_on_another_fork_are_told_apart_by_their_eth_entry() {
+        let record = |hash: Option<[u8; 4]>| {
+            let mut enr = Enr::builder();
+            enr.ip4(Ipv4Addr::new(1, 2, 3, 4)).tcp4(30303);
+            if let Some(hash) = hash {
+                let next = 1_800_000_000;
+                enr.add_value(
+                    "eth",
+                    &EnrForkIdEntry::from(ForkId {
+                        hash: ForkHash(hash),
+                        next,
+                    }),
+                );
+            }
+            enr.build(&CombinedKey::generate_secp256k1()).unwrap().to_base64()
+        };
+        let forks = ["0x24cec591".to_string(), "0x70e022a7".to_string()];
+        assert!(!on_other_fork(&record(Some([0x24, 0xce, 0xc5, 0x91])), &forks));
+        assert!(!on_other_fork(&record(Some([0x70, 0xe0, 0x22, 0xa7])), &forks));
+        assert!(on_other_fork(&record(Some([0x07, 0xc9, 0x46, 0x2e])), &forks));
+        assert!(!on_other_fork(&record(None), &forks));
+        assert!(!on_other_fork(&record(Some([0x07, 0xc9, 0x46, 0x2e])), &[]));
     }
 
     #[test]
